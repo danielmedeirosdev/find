@@ -1,5 +1,7 @@
+import {FinancialPeriodControl} from '../../../components/FinancialPeriodControl'
+import {saoPauloMonth,financialPeriod,allFinancialRows} from '../../../lib/financialPeriod'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { cashPeriodStart, cashTotals } from '../../../lib/finance'
+import { cashTotals } from '../../../lib/finance'
 import { InlineError } from '../../../components/EmptyState'
 import { supabase } from '../../../lib/supabase'
 import { formatPrice } from '../../../lib/format'
@@ -22,6 +24,7 @@ interface BarberStats {
 
 export function ReportsTab({ shopId }: Props) {
   const [period, setPeriod] = useState<Period>('month')
+  const [month,setMonth]=useState(saoPauloMonth)
   const [packageSales,setPackageSales]=useState(0)
   const [loading, setLoading] = useState(true)
   const [error,setError] = useState('')
@@ -31,27 +34,25 @@ export function ReportsTab({ shopId }: Props) {
 
   const load = useCallback(async () => {
     setLoading(true)
-    const start = cashPeriodStart(period)
+    const range = financialPeriod(period,month)
 
     const [{ data: tx, error: txError }, { data: bookings, error: bookingsError }, { data: barb, error: barbersError }, {data:sales,error:salesError}] = await Promise.all([
-      supabase
-        .from('financial_receipts')
-        .select('*')
-        .eq('shop_id', shopId)
-        .eq('type', 'entrada')
-        .gte('cash_date', cashPeriodStart(period)),
-      supabase
-        .from('bookings')
-        .select(`
-          *,
-          barbers(id, name, commission_percent),
-          booking_services(service_id, services(name, price))
-        `)
-        .eq('shop_id', shopId)
-        .eq('status', 'completed')
-        .gte('completed_at', start),
-      supabase.from('barbers').select('*').eq('shop_id', shopId).order('name'),
-      supabase.from('customer_packages').select('sale_amount').eq('shop_id',shopId).gte('sold_at',start),
+      allFinancialRows<FinancialTransaction>((from,to)=>{
+        let q=supabase.from('financial_receipts').select('*').eq('shop_id',shopId).eq('type','entrada').gte('cash_date',range.start)
+        if(range.end)q=q.lt('cash_date',range.end)
+        return q.order('id').range(from,to)
+      }).then(data=>({data,error:null})).catch(error=>({data:null,error})),
+      allFinancialRows<BookingWithDetails>((from,to)=>{
+        let q=supabase.from('bookings').select('*,barbers(id,name,commission_percent),booking_services(service_id,services(name,price))').eq('shop_id',shopId).eq('status','completed').gte('completed_at',range.startInstant)
+        if(range.endInstant)q=q.lt('completed_at',range.endInstant)
+        return q.order('id').range(from,to)
+      }).then(data=>({data,error:null})).catch(error=>({data:null,error})),
+      supabase.from('barbers').select('*').eq('shop_id',shopId).order('name'),
+      allFinancialRows<{id:string;sale_amount:number|null}>((from,to)=>{
+        let q=supabase.from('customer_packages').select('id,sale_amount').eq('shop_id',shopId).gte('sold_at',range.startInstant)
+        if(range.endInstant)q=q.lt('sold_at',range.endInstant)
+        return q.order('id').range(from,to)
+      }).then(data=>({data,error:null})).catch(error=>({data:null,error})),
     ])
 
     setPackageSales((sales||[]).reduce((sum,item)=>sum+Number(item.sale_amount||0),0))
@@ -60,7 +61,7 @@ export function ReportsTab({ shopId }: Props) {
     setCompletedBookings((bookings as BookingWithDetails[]) || [])
     setBarbers(barb || [])
     setLoading(false)
-  }, [shopId, period])
+  }, [shopId, period, month])
 
   useEffect(() => {
     load()
@@ -122,25 +123,8 @@ export function ReportsTab({ shopId }: Props) {
       {error && <InlineError message={error}/>}
       <h2 className="font-display text-2xl text-white mb-2">Relatórios</h2><p className="mb-6 text-sm text-charcoal-muted">Recebimentos pela data efetiva. Nos registros antigos sem data informada, os totais usam a data de registro.</p>
 
-      <div className="mb-6 flex gap-2">
-        {([
-          ['today', 'Hoje'],
-          ['week', 'Semana'],
-          ['month', 'Mês'],
-        ] as const).map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setPeriod(key)}
-            className={`rounded-lg px-4 py-2 text-sm ${
-              period === key
-                ? 'bg-brass text-charcoal font-semibold'
-                : 'border border-charcoal-light text-charcoal-muted hover:text-white'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <FinancialPeriodControl period={period} month={month} onPeriod={setPeriod} onMonth={setMonth}/>
+
 
       {loading ? (
         <p className="text-charcoal-muted">Carregando...</p>

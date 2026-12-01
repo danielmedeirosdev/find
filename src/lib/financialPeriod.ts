@@ -1,0 +1,5 @@
+import {cashPeriodStart,type Period} from './finance'
+export function saoPauloMonth(now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit'}).format(now)}
+export function monthBounds(month:string){if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('Selecione um mês válido');const [year,m]=month.split('-').map(Number);if(year<1900||year>9998)throw Error('Selecione um mês válido');return {start:month+'-01',end:`${m===12?year+1:year}-${String(m===12?1:m+1).padStart(2,'0')}-01`}}
+export function financialPeriod(period:Period,month:string,now=new Date()){const range=period==='month'?monthBounds(month):{start:cashPeriodStart(period,now),end:null};return {...range,startInstant:range.start+'T00:00:00-03:00',endInstant:range.end?range.end+'T00:00:00-03:00':null}}
+export async function allFinancialRows<T>(page:(from:number,to:number)=>PromiseLike<{data:T[]|null;error:unknown}>){const rows:T[]=[];for(let from=0;;from+=500){const r=await page(from,from+499);if(r.error)throw r.error;rows.push(...(r.data||[]));if(!r.data||r.data.length<500)return rows}}

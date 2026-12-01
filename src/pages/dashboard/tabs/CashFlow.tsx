@@ -1,7 +1,9 @@
+import {FinancialPeriodControl} from '../../../components/FinancialPeriodControl'
+import {saoPauloMonth,financialPeriod,allFinancialRows} from '../../../lib/financialPeriod'
 import { PaymentDateEditor } from '../../../components/PaymentDateEditor'
 import { BookingReceivables } from '../../../components/BookingReceivables'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { cashPeriodStart, cashTotals, receiptTitle } from '../../../lib/finance'
+import { cashTotals, receiptTitle } from '../../../lib/finance'
 import { InlineError, LoadingBlock } from '../../../components/EmptyState'
 import { supabase } from '../../../lib/supabase'
 import { formatPrice, paymentMethodLabel } from '../../../lib/format'
@@ -17,6 +19,7 @@ type Period = 'today' | 'week' | 'month'
 export function CashFlowTab({ shopId }: Props) {
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([])
   const [period, setPeriod] = useState<Period>('month')
+  const [month,setMonth]=useState(saoPauloMonth)
   const [loading, setLoading] = useState(true)
   const [error,setError] = useState('')
   const [showForm, setShowForm] = useState(false)
@@ -27,17 +30,18 @@ export function CashFlowTab({ shopId }: Props) {
 
   const load = useCallback(async () => {
     setLoading(true)
-    const { data, error: loadError } = await supabase
-      .from('financial_receipts')
-      .select('*')
-      .eq('shop_id', shopId)
-      .gte('cash_date', cashPeriodStart(period))
-      .order('cash_date', { ascending: false }).order('created_at', { ascending: false })
+    const range=financialPeriod(period,month)
+    try {
+      const data=await allFinancialRows<FinancialTransaction>((from,to)=>{
+        let query=supabase.from('financial_receipts').select('*').eq('shop_id',shopId).gte('cash_date',range.start)
+        if(range.end)query=query.lt('cash_date',range.end)
+        return query.order('cash_date',{ascending:false}).order('created_at',{ascending:false}).order('id').range(from,to)
+      })
+      setError('');setTransactions(data)
+    } catch {setError('Não foi possível carregar o caixa completo. Tente novamente.');setTransactions([])}
 
-    setError(loadError ? 'Não foi possível carregar o caixa. Tente novamente.' : '')
-    setTransactions((data as FinancialTransaction[]) || [])
     setLoading(false)
-  }, [shopId, period])
+  }, [shopId, period, month])
 
   useEffect(() => {
     load()
@@ -86,25 +90,8 @@ export function CashFlowTab({ shopId }: Props) {
       </div>
 
       <BookingReceivables shopId={shopId} onReceived={()=>void load()}/>
-      <div className="mb-6 flex gap-2">
-        {([
-          ['today', 'Hoje'],
-          ['week', 'Semana'],
-          ['month', 'Mês'],
-        ] as const).map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setPeriod(key)}
-            className={`rounded-lg px-4 py-2 text-sm ${
-              period === key
-                ? 'bg-brass text-charcoal font-semibold'
-                : 'border border-charcoal-light text-charcoal-muted hover:text-white'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <FinancialPeriodControl period={period} month={month} onPeriod={setPeriod} onMonth={setMonth}/>
+
 
       <div className="mb-6 of-work-panel">
         <div className="of-service-facts mb-5"><div><span>Recebido no período</span><strong>{formatPrice(income)}</strong></div><div><span>Despesas no período</span><strong>{formatPrice(expenses)}</strong></div></div><p className="text-sm text-charcoal-muted">Saldo do período</p>
