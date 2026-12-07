@@ -240,25 +240,22 @@ export function CashFlowTab({ shopId }: { shopId: string }) {
                 label="Recebido"
                 value={formatPrice(Number(data.income))}
                 tone="paid"
-                hint="No período selecionado"
               />
               <Metric
                 label="A receber"
                 value={formatPrice(Number(data.receivable))}
                 tone="attention"
-                hint="Todas as pendências acumuladas"
+                hint="Total pendente"
               />
               <Metric
                 label="Despesas pagas"
                 value={formatPrice(Number(data.expenses))}
-                hint="No período selecionado"
               />
               <Metric
                 label="Saldo realizado"
                 value={formatPrice(
                   (cents(data.income) - cents(data.expenses)) / 100,
                 )}
-                hint="Recebido menos despesas; não é lucro líquido"
               />
             </div>
             <FinanceCharts data={data} />

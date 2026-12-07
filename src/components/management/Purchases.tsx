@@ -119,7 +119,7 @@ export function Purchases({
                   </p>
                   {p.status === "cancelled" && (
                     <p className="text-xs text-amber-300">
-                      Pacote cancelado · cobrança registrada preservada
+                      Pacote cancelado
                     </p>
                   )}
                 </div>

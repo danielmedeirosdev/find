@@ -7,16 +7,13 @@ export function FinanceCharts({ data }: { data: FinanceSummary }) {
   const [selected, setSelected] = useState<string | null>(null);
   const maximum = Math.max(1, ...data.series.map((x) => Number(x.amount)));
   const point = data.series.find((x) => x.day === selected);
+  if (!data.series.length && !data.sources.length && !data.methods.length && !Number(data.unknownDate)) return <Quiet>Nenhum recebimento neste período.</Quiet>;
   return (
     <>
       <Section title="Recebimentos ao longo do período">
-        <p className="mb-3 text-xs text-stone-400">
-          Somente recebimentos com data efetiva conhecida. Toque em uma barra
-          para consultar.
-        </p>
         {!data.series.length ? (
           <Quiet>
-            Sem recebimentos com data efetiva informada neste período.
+            Sem datas de pagamento para exibir.
           </Quiet>
         ) : (
           <>
@@ -50,21 +47,12 @@ export function FinanceCharts({ data }: { data: FinanceSummary }) {
               <span>{formatDate(data.series[0].day)}</span>
               <span>{formatDate(data.series[data.series.length - 1].day)}</span>
             </div>
-            <p
-              aria-live="polite"
-              className="mt-3 min-h-6 text-sm text-brass-light"
-            >
-              {point
-                ? `${formatDate(point.day)} · ${formatPrice(Number(point.amount))}`
-                : "Selecione um período no gráfico."}
-            </p>
+            {point && <p aria-live="polite" className="mt-2 text-sm text-brass-light">{formatDate(point.day)} · {formatPrice(Number(point.amount))}</p>}
           </>
         )}
         {Number(data.unknownDate) > 0 && (
           <p className="mt-3 text-xs text-stone-400">
-            {formatPrice(Number(data.unknownDate))} em registros antigos sem
-            data de pagamento conhecida ficam fora do gráfico; entram nos totais
-            pela data de registro.
+            {formatPrice(Number(data.unknownDate))} sem data de pagamento · fora do gráfico.
           </p>
         )}
       </Section>

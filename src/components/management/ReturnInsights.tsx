@@ -45,10 +45,7 @@ export function ReturnInsights({ shopId, onSelect }: {
           </button>
         ))}
       </div>
-      <details className="border-t border-white/10 py-3 text-xs text-stone-400">
-        <summary className="cursor-pointer">Como calculamos</summary>
-        <p className="mt-2 leading-relaxed">Estimativa baseada em pelo menos três dias de atendimento. Mostramos até 50 clientes cujo intervalo atual supera 1,5 vez a média entre visitas. Isso não indica que deixaram de ser clientes.</p>
-      </details>
+
     </details>
   );
 }

@@ -240,7 +240,7 @@ export function PackagesTab({ shopId, operationalOnly = false }: Props) {
       {receiving && <Modal label="Receber pacote" onClose={() => setReceiving(null)} busy={receivingBusy} className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3">
         <div className="max-h-[90dvh] overflow-y-auto w-full max-w-md space-y-4 rounded-xl border border-charcoal-light bg-charcoal p-5">
           <h3 className="text-lg font-semibold text-white">Receber pacote</h3>
-          <p className="text-sm text-charcoal-muted">Ajuste o valor combinado somente para este pacote. O preço do modelo e as sessões não mudam.</p>
+          <p className="text-sm text-charcoal-muted">Valor combinado para este pacote.</p>
           <label className="block text-sm text-white">Valor total deste pacote (R$)
             <input className="mt-1 min-h-11 w-full rounded-lg border border-charcoal-light bg-charcoal-dark p-3 text-white" inputMode="decimal" value={receiveTotal} onChange={e => {setReceiveTotal(e.target.value);setReceiveId(crypto.randomUUID())}} />
           </label>
@@ -369,7 +369,7 @@ export function PackagesTab({ shopId, operationalOnly = false }: Props) {
             ))}
           </select>
         </div>
-        {!operationalOnly && <label className="block text-sm text-white">Registro financeiro<select className="mt-2 min-h-11 w-full rounded-lg bg-charcoal px-3 text-white" value={saleMode} onChange={e=>setSaleMode(e.target.value)}><option value="pending">Nova venda — receber depois</option><option value="paid">Nova venda — pagamento recebido agora</option><option value="legacy">Pacote antigo já pago — somente sessões</option></select></label>}{!operationalOnly && saleMode==='paid'&&<label className="block text-sm text-white">Forma de pagamento<select className="min-h-11 w-full rounded-lg bg-charcoal px-3" value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)}><option value="pix">Pix</option><option value="cartao">Cartão</option><option value="dinheiro">Dinheiro</option></select></label>}<p className="text-xs text-charcoal-muted">Somente valores recebidos entram no caixa.</p><button disabled={assigning} onClick={assignPackage} className="rounded-lg bg-brass px-4 py-2 font-semibold text-charcoal">
+        {!operationalOnly && <label className="block text-sm text-white">Registro financeiro<select className="mt-2 min-h-11 w-full rounded-lg bg-charcoal px-3 text-white" value={saleMode} onChange={e=>setSaleMode(e.target.value)}><option value="pending">Nova venda — receber depois</option><option value="paid">Nova venda — pagamento recebido agora</option><option value="legacy">Pacote antigo já pago — somente sessões</option></select></label>}{!operationalOnly && saleMode==='paid'&&<label className="block text-sm text-white">Forma de pagamento<select className="min-h-11 w-full rounded-lg bg-charcoal px-3" value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)}><option value="pix">Pix</option><option value="cartao">Cartão</option><option value="dinheiro">Dinheiro</option></select></label>}<button disabled={assigning} onClick={assignPackage} className="rounded-lg bg-brass px-4 py-2 font-semibold text-charcoal">
           Associar pacote
         </button>
       </div>

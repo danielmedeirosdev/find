@@ -247,9 +247,6 @@ export function TutorProfile({
           {tab === "summary" && summary && (
             <>
               <Section title="Resumo inteligente">
-                <p className="mb-4 text-xs text-stone-400">
-                  Atendimentos concluídos e compras registradas
-                </p>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <Metric
                     label="Visitas · últimos 90 dias"
@@ -291,7 +288,6 @@ export function TutorProfile({
                           ? formatPrice(Number(summary.finance.ticket90))
                           : "Sem compras no período"
                       }
-                      hint="Compras, sem repetir usos de pacote"
                     />
                   )}
                   <Metric
@@ -311,8 +307,7 @@ export function TutorProfile({
                   </p>
                   {rhythm.late && (
                     <p className="mt-2 text-sm text-brass-light">
-                      Retorno acima do intervalo habitual. É uma estimativa
-                      baseada no histórico.
+                      Possível atraso no retorno.
                     </p>
                   )}
                 </Section>
@@ -359,7 +354,7 @@ export function TutorProfile({
               <>
                 <Section title="Resumo financeiro">
                   <p className="mb-4 text-xs text-stone-400">
-                    Histórico completo · compras com cobrança registrada
+                    Todo o histórico
                   </p>
                   <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-3">
                     <Metric
@@ -410,10 +405,6 @@ export function TutorProfile({
                     />
                   </label>
                 </div>
-                <p className="text-xs text-stone-400">
-                  O filtro abaixo afeta somente o histórico de recebimentos.
-                  Pendências permanecem completas.
-                </p>
                 <Receipts
                   shopId={shopId}
                   customerId={customer.id}

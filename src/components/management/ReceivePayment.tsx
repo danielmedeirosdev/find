@@ -60,7 +60,7 @@ export function ReceivePayment({
       onSaved();
     } catch {
       setError(
-        "Não foi possível confirmar o recebimento. Tente novamente; a mesma operação não será duplicada.",
+        "Não foi possível confirmar o recebimento. Tente novamente.",
       );
     } finally {
       setBusy(false);
@@ -124,7 +124,7 @@ export function ReceivePayment({
           </select>
         </label>
         <p className="text-xs text-stone-400">
-          Aceita pagamento parcial. A data do atendimento permanece a mesma.
+          Você pode receber parte do valor.
         </p>
         {error && (
           <p role="alert" className="text-sm text-rose-300">

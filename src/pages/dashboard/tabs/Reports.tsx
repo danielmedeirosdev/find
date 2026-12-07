@@ -121,7 +121,7 @@ export function ReportsTab({ shopId }: Props) {
   return (
     <div>
       {error && <InlineError message={error}/>}
-      <h2 className="font-display text-2xl text-white mb-2">Relatórios</h2><p className="mb-6 text-sm text-charcoal-muted">Recebimentos pela data efetiva. Nos registros antigos sem data informada, os totais usam a data de registro.</p>
+      <h2 className="font-display text-2xl text-white mb-2">Relatórios</h2><details className="mb-4 text-xs text-charcoal-muted"><summary className="cursor-pointer">Sobre as datas</summary><p className="mt-2">Recebimentos pela data do pagamento. Valores antigos sem data usam a data de registro.</p></details>
 
       <FinancialPeriodControl period={period} month={month} onPeriod={setPeriod} onMonth={setMonth}/>
 
