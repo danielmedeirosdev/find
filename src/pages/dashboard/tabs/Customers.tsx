@@ -133,7 +133,6 @@ export function CustomersTab({
           Pets, atendimentos e relacionamento em um só lugar.
         </p>
       </header>
-      <ReturnInsights shopId={shopId} onSelect={select} />
       <details
         id="cadastrar-cliente"
         className="rounded-2xl border border-white/10 p-4"
@@ -190,6 +189,9 @@ export function CustomersTab({
             className={inputClass}
           />
         </label>
+      )}
+      {!loading && !error && customers.length > 0 && (
+        <ReturnInsights key={shopId} shopId={shopId} onSelect={select} />
       )}
       {loading ? (
         <Quiet>Carregando clientes…</Quiet>
