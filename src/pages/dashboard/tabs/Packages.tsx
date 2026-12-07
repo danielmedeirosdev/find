@@ -1,3 +1,4 @@
+import {useSearchParams} from 'react-router-dom'
 import {SetupDependencies} from '../../../components/SetupDependencies'
 import { paymentToday } from '../../../lib/finance'
 import { findCustomerPackages, type PackagePaymentFilter, type PackageSort } from '../../../lib/packageSearch'
@@ -23,6 +24,8 @@ interface Props {
 }
 
 export function PackagesTab({ shopId, operationalOnly = false }: Props) {
+  const [routeParams,setRouteParams]=useSearchParams()
+  const tutorFilter=routeParams.get('tutor')
   const [paidOn,setPaidOn]=useState(paymentToday)
  const [templates, setTemplates] = useState<ServicePackage[]>([])
   const [assigned, setAssigned] = useState<CustomerPackage[]>([])
@@ -56,10 +59,10 @@ export function PackagesTab({ shopId, operationalOnly = false }: Props) {
   const receivingBalance = balances.find(b => b.package_id === receiving)
   const parsedReceiveTotal = Number(receiveTotal.replace(',', '.'))
   const parsedReceiveAmount = Number(receiveAmount.replace(',', '.'))
-  const [assignPackageId, setAssignPackageId] = useState('')
-  const [assignCustomerId, setAssignCustomerId] = useState('')
-  const [assignPetId, setAssignPetId] = useState('')
-  const [selectedPkgId, setSelectedPkgId] = useState<string | null>(null)
+  const [assignPackageId, setAssignPackageId] = useState(routeParams.get('modelo')||'')
+  const [assignCustomerId, setAssignCustomerId] = useState(routeParams.get('tutor')||'')
+  const [assignPetId, setAssignPetId] = useState(routeParams.get('pet')||'')
+  const [selectedPkgId, setSelectedPkgId] = useState<string | null>(routeParams.get('pacote'))
   const [reversingUsageId, setReversingUsageId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -105,7 +108,7 @@ export function PackagesTab({ shopId, operationalOnly = false }: Props) {
     [pets, assignCustomerId]
   )
 
-  const visiblePackages = useMemo(() => findCustomerPackages(assigned, operationalOnly ? [] : balances, search, operationalOnly ? 'all' : paymentFilter, sort), [assigned, balances, search, paymentFilter, sort, operationalOnly])
+  const visiblePackages = useMemo(() => findCustomerPackages(tutorFilter?assigned.filter(p=>p.customer_id===tutorFilter):assigned, operationalOnly ? [] : balances, search, operationalOnly ? 'all' : paymentFilter, sort), [assigned, balances, search, paymentFilter, sort, operationalOnly,tutorFilter])
 
   const editTemplate = (tpl: ServicePackage) => {
     setEditingTemplateId(tpl.id)
@@ -232,6 +235,7 @@ export function PackagesTab({ shopId, operationalOnly = false }: Props) {
 
   return (
     <div className="of-workspace space-y-8">
+      {tutorFilter&&<div className="flex flex-wrap items-center gap-3 text-sm"><span className="text-stone-400">Pacotes deste tutor</span><button type="button" className="min-h-11 text-brass" onClick={()=>{const p=new URLSearchParams(routeParams);p.delete('tutor');setRouteParams(p)}}>Mostrar todos</button></div>}
       {(!customers.length||!pets.length)&&<SetupDependencies shopId={shopId} steps={[5]} onResolved={()=>void load()}/> }
       {receiving && <Modal label="Receber pacote" onClose={() => setReceiving(null)} busy={receivingBusy} className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3">
         <div className="max-h-[90dvh] overflow-y-auto w-full max-w-md space-y-4 rounded-xl border border-charcoal-light bg-charcoal p-5">

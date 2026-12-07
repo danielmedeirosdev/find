@@ -6,3 +6,6 @@ import App from './App'
 createRoot(document.getElementById('root')!).render(
   <StrictMode><App /></StrictMode>
 )
+
+import { registerPwa } from './lib/pwa'
+registerPwa()
