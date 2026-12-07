@@ -28,7 +28,11 @@ if(table==='my_responsible_contact')data={required:false};if(table==='shop_custo
  });
  await page.goto('http://127.0.0.1:4176/painel/dashboard?aba=customers&tutor='+tutor.id+'&onefind_test=1');
  await expect(page.getByRole('heading',{name:'Resumo inteligente'})).toBeVisible({timeout:20000});
- async function check(name){if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('horizontal overflow '+width+' '+name);if(width===390||width===1440)await page.screenshot({path:`docs/management-screenshots/${name}-${width}.png`,fullPage:true})}
+ async function check(name){
+ const dateLayout=await page.locator('input[type=date]').evaluateAll(inputs=>inputs.filter(i=>i.getClientRects().length).map(i=>{const r=i.getBoundingClientRect(),p=i.parentElement.getBoundingClientRect();return {inside:r.left>=p.left-1&&r.right<=p.right+1,width:r.width,parent:p.width}}));
+ expect(dateLayout.every(x=>x.inside)).toBe(true);
+ if(width<640){const overlap=await page.locator('input[type=date]').evaluateAll(inputs=>{const rects=inputs.filter(i=>i.getClientRects().length).map(i=>i.getBoundingClientRect());return rects.some((a,i)=>rects.some((b,j)=>j>i&&a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top))});expect(overlap).toBe(false);}
+if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('horizontal overflow '+width+' '+name);if(width===390||width===1440)await page.screenshot({path:`docs/management-screenshots/${name}-${width}.png`,fullPage:true})}
  await check('resumo');
  await page.getByRole('tab',{name:'Histórico',exact:true}).click();await expect(page.getByRole('heading',{name:'Histórico de atendimentos'})).toBeVisible();await check('historico');
  await page.getByRole('tab',{name:'Pagamentos',exact:true}).click();await expect(page.getByRole('heading',{name:'Resumo financeiro'})).toBeVisible();await check('pagamentos');

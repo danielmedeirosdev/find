@@ -32,6 +32,7 @@ export function CustomersTab({
     [phone, setPhone] = useState(""),
     [saving, setSaving] = useState(false),
     [saveError, setSaveError] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
   const selectedId = params.get("tutor");
   useEffect(() => {
     let current = true;
@@ -128,18 +129,15 @@ export function CustomersTab({
   return (
     <div className="of-workspace space-y-5">
       <header>
-        <h2 className="text-2xl font-semibold text-white">Clientes</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-2xl font-semibold text-white">Clientes</h2>
+          <button type="button" aria-expanded={showCreate} aria-controls="cadastrar-cliente" className="min-h-11 shrink-0 px-2 text-sm font-medium text-brass" onClick={() => setShowCreate(value => !value)}>{showCreate ? 'Fechar' : '+ Cliente'}</button>
+        </div>
         <p className="mt-1 text-sm text-stone-400">
           Pets, atendimentos e relacionamento em um só lugar.
         </p>
       </header>
-      <details
-        id="cadastrar-cliente"
-        className="rounded-2xl border border-white/10 p-4"
-      >
-        <summary className="cursor-pointer text-sm text-brass">
-          Cadastrar cliente
-        </summary>
+      {showCreate && <div id="cadastrar-cliente" className="rounded-xl border border-white/10 p-4">
         <form
           className="mt-4 grid gap-3 sm:grid-cols-3"
           onSubmit={(e) => {
@@ -174,7 +172,7 @@ export function CustomersTab({
             </p>
           )}
         </form>
-      </details>
+      </div>}
       {!selectedId && (
         <label className="block text-sm text-stone-400">
           Buscar cliente

@@ -1422,3 +1422,34 @@ html {
   .of-service-duration-card strong { font-size:30px; }
   .of-session-dot,.of-session-more { width:46px; height:46px; min-width:46px; }
 }
+
+/* Native date controls (especially iOS) must fit their grid/flex cell. */
+input:is([type="date"], [type="datetime-local"], [type="time"]) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+input:is([type="date"], [type="datetime-local"]) {
+  display: block;
+  inline-size: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+}
+input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-and-time-value {
+  min-inline-size: 0;
+  text-align: start;
+}
+label:has(> input:is([type="date"], [type="datetime-local"])) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+@media (max-width: 639px) {
+  /* Give localized date text a full row; never hide it with overflow clipping. */
+  label:has(> input:is([type="date"], [type="datetime-local"])) {
+    grid-column: 1 / -1;
+    flex-basis: 100%;
+  }
+  input:is([type="date"], [type="datetime-local"]) {
+    font-size: 16px;
+  }
+}
