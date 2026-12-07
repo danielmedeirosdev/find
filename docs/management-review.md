@@ -77,7 +77,7 @@ Histórico truncado sem navegação; consultas sem proteção contra resposta an
 
 ## Limitações e bloqueios reais de aceite
 1. Falta E2E integrado em Supabase de homologação: cadastro/edição real, finalização de atendimento, nova contratação/renovação, fluxo externo e regressão completa de Auth/convites. Nenhuma conta real foi criada para esta revisão.
-2. Safari físico, WebKit e PWA não foram testados. Chromium em viewport de iPhone não comprova Safari.
+2. Auditoria PWA executada em Chromium mobile local: sem manifesto, sem service worker e recarga offline falhou. Instalação, modo instalado e atualização de PWA não aprovados. Safari físico e WebKit continuam não testados; Chromium em viewport de iPhone não comprova Safari.
 3. O modelo atual não tem transação de reembolso/anulação financeira nem identifica formalmente renovação. Não se inventou essa informação: cancelamento operacional de pacote não apaga dívida existente, e estorno de sessão não é dinheiro devolvido. Um módulo de estorno financeiro exigiria decisão própria e validação contábil adicional.
 4. Compras antigas sem amount_due/sale_amount ficam fora dos totais de compras conhecidas, com contagem explícita. Recebimentos históricos continuam no razão, sem reescrever datas. Não se deve chamar esses totais de reconstrução completa do passado.
 5. Pacotes do perfil têm paginação de 10 e filtro Ativos/Todos; a consulta inicial não carrega contratos antigos. O indicador conta todos. Renovação abre o fluxo existente com modelo/tutor/pet selecionados e exige confirmação da venda.
@@ -88,3 +88,13 @@ Histórico truncado sem navegação; consultas sem proteção contra resposta an
 ## Reprodução
 `npm ci`; `npx playwright install chromium`; `npm test`; `npm run build`; `npm run lint`; `npm run test:management:db`; `npm run test:management:ui`.
 O runner de UI inicia o Vite com `stub.supabase.test`, intercepta a API e usa sessão sintética; não utiliza credenciais reais. O teste de banco usa memória isolada, não precisa de senha do Supabase.
+
+## Revalidação em 07/12/2026 e auditoria PWA
+
+- 188 testes em 29 arquivos passaram novamente; build/TypeScript passou; lint sem erros, com 21 avisos preexistentes.
+- Banco isolado: todas as verificações de pagamentos, idempotência, datas, pacotes, legado, permissões e isolamento passaram novamente. Consulta de 1.001 atendimentos observada em 192 ms, sem representar benchmark de produção.
+- Playwright Chromium: as dez larguras de 320 a 1440 px passaram novamente, incluindo abas, filtros e modal de pagamento; API interceptada, não E2E hospedado.
+- `node tests/management/pwa.cjs`: auditoria local, sem acesso ao Supabase real. Contexto seguro, manifesto ausente, metadado Apple standalone ausente, zero service workers e display-mode standalone falso. Recarga online passou; recarga offline falhou.
+- Resultado PWA: **não aprovado**. Não houve instalação real, execução instalada, validação de atualização entre versões nem teste de Safari/iPhone físico. A ausência de manifesto não impede necessariamente um atalho manual no iPhone; esse atalho não foi testado.
+- O script é diagnóstico e termina normalmente mesmo quando relata recursos ausentes; exit code zero não significa PWA aprovado.
+- Nenhum recurso de cache offline foi introduzido, nenhuma migration foi aplicada ao banco hospedado e produção permanece inalterada. Aceite completo segue pendente do E2E em homologação e do dispositivo real.
