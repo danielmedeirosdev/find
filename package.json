@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:management:db": "node tests/management/database.mjs",
-    "test:management:ui": "node tests/management/run-ui.cjs"
+    "test:management:ui": "node tests/management/run-ui.cjs",
+    "test:pwa": "npm run build && node tests/management/pwa.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.110.0",

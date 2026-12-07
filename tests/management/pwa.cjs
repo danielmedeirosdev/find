@@ -1,24 +1,41 @@
 const { chromium } = require("@playwright/test");
-const { spawn } = require("node:child_process");
+const { createServer } = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const assert = require("node:assert/strict");
 (async () => {
-  const server = spawn(
-    process.execPath,
-    ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "4177"],
-    {
-      env: {
-        ...process.env,
-        VITE_SUPABASE_URL: "https://stub.supabase.test",
-        VITE_SUPABASE_ANON_KEY: "stub",
-      },
-      stdio: ["ignore", "pipe", "inherit"],
-    },
-  );
-  await new Promise((resolve, reject) => {
-    server.stdout.on("data", (d) => {
-      if (d.toString().includes("Local:")) resolve();
-    });
-    server.on("error", reject);
+  let version = 1;
+  let disconnected = false;
+  const server = createServer((req, res) => {
+    if (disconnected) {
+      req.socket.destroy();
+      return;
+    }
+    const pathname = new URL(req.url, "http://localhost").pathname;
+    let file = path.join(process.cwd(), "dist", pathname);
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory())
+      file = path.join(process.cwd(), "dist/index.html");
+    const types = {
+      ".js": "text/javascript",
+      ".html": "text/html",
+      ".css": "text/css",
+      ".png": "image/png",
+      ".webmanifest": "application/manifest+json",
+      ".svg": "image/svg+xml",
+    };
+    res.setHeader(
+      "Content-Type",
+      types[path.extname(file)] || "application/octet-stream",
+    );
+    res.setHeader("Cache-Control", "no-store");
+    let body = fs.readFileSync(file);
+    if (pathname === "/sw.js")
+      body = body
+        .toString()
+        .replace("onefind-offline-v1", `onefind-offline-v${version}`);
+    res.end(body);
   });
+  await new Promise((resolve) => server.listen(4177, "127.0.0.1", resolve));
   let browser;
   try {
     browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
@@ -34,51 +51,96 @@ const { spawn } = require("node:child_process");
     );
     const page = await context.newPage();
     await page.goto("http://127.0.0.1:4177/?onefind_test=1");
-    const result = await page.evaluate(async () => ({
-      secureContext: isSecureContext,
-      manifest:
-        document.querySelector('link[rel="manifest"]')?.getAttribute("href") ||
-        null,
-      appleStandalone:
-        document.querySelector('meta[name="apple-mobile-web-app-capable"]')
-          ?.content || null,
-      serviceWorkers: (await navigator.serviceWorker.getRegistrations()).length,
-      standalone: matchMedia("(display-mode: standalone)").matches,
-    }));
-    console.log(
-      JSON.stringify(
-        { audit: "PWA local Chromium mobile", ...result },
-        null,
-        2,
-      ),
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    const manifest = await page.evaluate(async () =>
+      (await fetch(document.querySelector('link[rel="manifest"]').href)).json(),
     );
-    await page.reload();
-    console.log("PASS online reload");
-    await context.setOffline(true);
-    let offlineAvailable = true;
-    try {
-      await page.reload({ timeout: 10000 });
-    } catch {
-      offlineAvailable = false;
-    }
-    console.log(
-      JSON.stringify({
-        offlineColdReload: offlineAvailable,
-        installationVerified: false,
-        iphoneSafariVerified: false,
-      }),
-    );
-    if (!result.manifest)
-      console.log(
-        "BLOCKED PWA installation: no web app manifest in current application",
+    assert.equal(manifest.display, "standalone");
+    assert.equal(manifest.start_url, "/painel");
+    for (const icon of manifest.icons) {
+      assert.equal(
+        await page.evaluate(
+          (src) =>
+            new Promise((resolve) => {
+              const i = new Image();
+              i.onload = () => resolve(`${i.width}x${i.height}`);
+              i.onerror = () => resolve(null);
+              i.src = src;
+            }),
+          icon.src,
+        ),
+        icon.sizes,
       );
-    if (!result.serviceWorkers)
-      console.log("UNSUPPORTED offline shell: no service worker registered");
+    }
+    const cdp = await context.newCDPSession(page);
+    const installability = await cdp.send("Page.getInstallabilityErrors");
+    assert.deepEqual(installability.installabilityErrors, []);
+    console.log("PASS manifest, icons and Chromium installability checks");
+    await page.evaluate(() => {
+      const i = document.createElement("input");
+      i.id = "unsaved-draft";
+      i.value = "rascunho";
+      document.body.append(i);
+    });
+    version = 2;
+    await page.evaluate(async () =>
+      (await navigator.serviceWorker.getRegistration()).update(),
+    );
+    await page.waitForFunction(async () =>
+      (await caches.keys()).includes("onefind-offline-v2"),
+    );
+    await page.waitForFunction(
+      async () => !(await caches.keys()).includes("onefind-offline-v1"),
+    );
+    assert.equal(await page.locator("#unsaved-draft").inputValue(), "rascunho");
+    console.log(
+      "PASS service worker update v1 → v2 without reload or draft loss",
+    );
+    await context.unrouteAll({ behavior: "ignoreErrors" });
+    disconnected = true;
+    await context.setOffline(true);
+    await page.goto("http://127.0.0.1:4177/painel/dashboard?onefind_test=1");
+    await page
+      .getByRole("heading", { name: "Você está sem conexão" })
+      .waitFor({ timeout: 5000 });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+    );
+    await page.screenshot({
+      path: "docs/management-screenshots/pwa-offline-390.png",
+    });
+    const cached = await page.evaluate(async () =>
+      (
+        await Promise.all(
+          (await caches.keys()).map(async (name) =>
+            (await (await caches.open(name)).keys()).map(
+              (r) => new URL(r.url).pathname,
+            ),
+          ),
+        )
+      ).flat(),
+    );
+    assert.deepEqual(cached, ["/pwa/offline.html"]);
+    console.log(
+      "PASS offline fallback for deep link; only public offline notice cached, no customer/API data",
+    );
+    disconnected = false;
+    await context.setOffline(false);
+    await page.getByRole("link", { name: "Tentar novamente" }).click();
+    await page.waitForSelector("#root");
+    console.log("PASS reconnect and retry returns to online application");
+    console.log(
+      "NOT VERIFIED physical iPhone installation, standalone launch or OS-level app update; Chromium installability is not an installation test",
+    );
   } finally {
     if (browser) await browser.close();
-    server.kill();
+    await new Promise((resolve) => server.close(resolve));
   }
-})().catch((e) => {
-  console.error(e);
+})().catch((error) => {
+  console.error(error);
   process.exitCode = 1;
 });

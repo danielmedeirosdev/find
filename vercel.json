@@ -62,7 +62,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|favicon\\.svg|google.*\\.html).*)",
+      "source": "/((?!assets/|pwa/|sw\\.js|manifest\\.webmanifest|favicon\\.svg|google.*\\.html).*)",
       "destination": "/index.html"
     }
   ]

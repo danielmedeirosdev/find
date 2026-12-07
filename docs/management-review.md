@@ -77,7 +77,7 @@ Histórico truncado sem navegação; consultas sem proteção contra resposta an
 
 ## Limitações e bloqueios reais de aceite
 1. Falta E2E integrado em Supabase de homologação: cadastro/edição real, finalização de atendimento, nova contratação/renovação, fluxo externo e regressão completa de Auth/convites. Nenhuma conta real foi criada para esta revisão.
-2. Auditoria PWA executada em Chromium mobile local: sem manifesto, sem service worker e recarga offline falhou. Instalação, modo instalado e atualização de PWA não aprovados. Safari físico e WebKit continuam não testados; Chromium em viewport de iPhone não comprova Safari.
+2. PWA corrigido após a auditoria inicial: manifesto, ícones, checagem de instalabilidade Chromium, fallback offline e atualização do worker testados. Instalação nativa/standalone no sistema operacional e Safari físico seguem pendentes. WebKit indisponível por dependências de sistema.
 3. O modelo atual não tem transação de reembolso/anulação financeira nem identifica formalmente renovação. Não se inventou essa informação: cancelamento operacional de pacote não apaga dívida existente, e estorno de sessão não é dinheiro devolvido. Um módulo de estorno financeiro exigiria decisão própria e validação contábil adicional.
 4. Compras antigas sem amount_due/sale_amount ficam fora dos totais de compras conhecidas, com contagem explícita. Recebimentos históricos continuam no razão, sem reescrever datas. Não se deve chamar esses totais de reconstrução completa do passado.
 5. Pacotes do perfil têm paginação de 10 e filtro Ativos/Todos; a consulta inicial não carrega contratos antigos. O indicador conta todos. Renovação abre o fluxo existente com modelo/tutor/pet selecionados e exige confirmação da venda.
@@ -89,7 +89,7 @@ Histórico truncado sem navegação; consultas sem proteção contra resposta an
 `npm ci`; `npx playwright install chromium`; `npm test`; `npm run build`; `npm run lint`; `npm run test:management:db`; `npm run test:management:ui`.
 O runner de UI inicia o Vite com `stub.supabase.test`, intercepta a API e usa sessão sintética; não utiliza credenciais reais. O teste de banco usa memória isolada, não precisa de senha do Supabase.
 
-## Revalidação em 07/12/2026 e auditoria PWA
+## Auditoria inicial em 07/12/2026 — antes da correção PWA
 
 - 188 testes em 29 arquivos passaram novamente; build/TypeScript passou; lint sem erros, com 21 avisos preexistentes.
 - Banco isolado: todas as verificações de pagamentos, idempotência, datas, pacotes, legado, permissões e isolamento passaram novamente. Consulta de 1.001 atendimentos observada em 192 ms, sem representar benchmark de produção.
@@ -98,3 +98,17 @@ O runner de UI inicia o Vite com `stub.supabase.test`, intercepta a API e usa se
 - Resultado PWA: **não aprovado**. Não houve instalação real, execução instalada, validação de atualização entre versões nem teste de Safari/iPhone físico. A ausência de manifesto não impede necessariamente um atalho manual no iPhone; esse atalho não foi testado.
 - O script é diagnóstico e termina normalmente mesmo quando relata recursos ausentes; exit code zero não significa PWA aprovado.
 - Nenhum recurso de cache offline foi introduzido, nenhuma migration foi aplicada ao banco hospedado e produção permanece inalterada. Aceite completo segue pendente do E2E em homologação e do dispositivo real.
+
+## Correção PWA e impedimento da homologação
+
+Implementado manifesto com início em `/painel`, modo standalone, ícones PNG derivados do favicon original e metadados Apple. Service worker registrado somente no build de produção, inclusive preview local. A configuração de rotas Vercel preserva os arquivos PWA; CSP existente permite manifesto e worker da mesma origem.
+
+O worker usa rede para navegações e cacheia **somente `/pwa/offline.html`**. Não guarda dados da API, sessões, agenda, pagamentos ou documentos privados no Cache Storage; não enfileira escritas offline. O aviso offline não é um modo de gestão sem internet. Atualizações substituem o worker e limpam apenas caches `onefind-offline-*` antigos, sem recarregar formulários abertos. A página consultada após reconectar vem da rede.
+
+Validação reproduzível: `npm run test:pwa` usa o build real, servidor isolado e Chromium. Passaram manifesto/ícones e critérios de instalabilidade CDP; atualização v1→v2 com rascunho preservado; navegação profunda sem conexão, cache restrito ao aviso público e retorno online pelo botão Tentar novamente. A perda de conexão é simulada no navegador e no servidor, porque a interceptação Playwright não representa completamente a rede do worker. [Captura offline 390 px](management-screenshots/pwa-offline-390.png).
+
+Instalação e abertura no sistema operacional **não verificadas**: Chromium completo não iniciou por restrição de socket do ambiente; headless shell permite a checagem técnica, não comprova instalação real. WebKit foi baixado, mas faltam bibliotecas e a instalação de dependências falhou por falta de privilégio. iPhone físico indisponível. Referência técnica: https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable — service worker não é por si só requisito universal de instalação.
+
+Após autorização do custo temporário, a tentativa de criar `management-validation-20261207` no Supabase retornou `PaymentRequiredException: Branching is supported only on the Pro plan or above`. Nenhuma branch foi criada, nenhum plano alterado. O E2E hospedado depende de um projeto de homologação disponível ou habilitação de branching no plano. Não se aplicou a migration em produção para contornar esse impedimento.
+
+Rollback PWA: remover o registro do frontend sozinho não desinstala workers existentes. Se necessário, publicar `/sw.js` com um worker de desativação que apague somente caches `onefind-offline-*` e execute `self.registration.unregister()`, mantendo o arquivo disponível durante a transição. O worker atual não intercepta chamadas de API nem serve versões antigas do aplicativo.
