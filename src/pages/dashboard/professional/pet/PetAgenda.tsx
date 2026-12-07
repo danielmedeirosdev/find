@@ -40,6 +40,7 @@ interface Props {
   barberId?: string
   shopAgendaAccess?: boolean
   pendingReminderIds?: string[]
+  initialCustomerId?: string
   focusBookingId?: string
   onReminderUpdate?: () => void
 }
@@ -62,8 +63,9 @@ function addDaysIso(days: number): string {
   return localDateIso(d)
 }
 
-export function PetAgenda({ shopId, shopName, barberId, shopAgendaAccess = false, pendingReminderIds = [], focusBookingId, onReminderUpdate }: Props) {
+export function PetAgenda({ shopId, shopName, barberId, shopAgendaAccess = false, pendingReminderIds = [], initialCustomerId, focusBookingId, onReminderUpdate }: Props) {
   const focusedBooking=useRef('')
+  const openedCustomer=useRef('')
   const loadRequest=useRef(0)
   const [showNew, setShowNew] = useState(false)
   const [newStep, setNewStep] = useState(1)
@@ -236,7 +238,7 @@ export function PetAgenda({ shopId, shopName, barberId, shopAgendaAccess = false
     if(target){target.scrollIntoView({block:'center',behavior:'smooth'});target.focus({preventScroll:true});focusedBooking.current=focusBookingId}
   },[focusBookingId,loading,dayFilter,bookings])
 
-  const openNew = async () => {
+  const openNew = useCallback(async () => {
     if(loadError){setActionError(loadError);return}
     const [a,b,d] = await Promise.all([
       supabase.from('shop_customers').select('id,name,phone').eq('shop_id',shopId).order('name'),
@@ -244,8 +246,9 @@ export function PetAgenda({ shopId, shopName, barberId, shopAgendaAccess = false
       supabase.from('barbers').select('id,name').eq('shop_id',shopId).order('name'),
     ])
     if(a.error||b.error||d.error){setActionError('Erro ao carregar dados para agendar.');return}
-    setClients(a.data||[]);setPetsList(b.data||[]);setTeamList(d.data||[]);setNewError('');setNewStep(1);setReceipt(null);setRepeatEvery(0);setRepeatCount(4);setServiceIds([]);setNewNotes('');setNewTransport(false);setNewAddress('');setNewTransportNotes('');setNewTransportFee('');setClientId('');setPetId('');setTimeValue('');setDateValue('');setScheduleValid(false);setStaffId(barberId||d.data?.[0]?.id||'');setShowNew(true)
-  }
+    setClients(a.data||[]);setPetsList(b.data||[]);setTeamList(d.data||[]);setNewError('');setNewStep(1);setReceipt(null);setRepeatEvery(0);setRepeatCount(4);setServiceIds([]);setNewNotes('');setNewTransport(false);setNewAddress('');setNewTransportNotes('');setNewTransportFee('');setClientId(initialCustomerId&&a.data?.some(c=>c.id===initialCustomerId)?initialCustomerId:'');setPetId('');setTimeValue('');setDateValue('');setScheduleValid(false);setStaffId(barberId||d.data?.[0]?.id||'');setShowNew(true)
+  },[shopId,loadError,initialCustomerId,barberId])
+  useEffect(()=>{if(initialCustomerId&&!loading&&!loadError&&openedCustomer.current!==initialCustomerId){openedCustomer.current=initialCustomerId;void openNew()}},[initialCustomerId,loading,loadError,openNew])
   const saveNew = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const client=clients.find(x=>x.id===clientId)

@@ -13,11 +13,14 @@ import { formatDate, formatTime } from '../../../lib/format'
 
 interface Props {
   shopId: string
+  initialCustomerId?: string
+  initialPetId?: string
+  startNew?: boolean
 }
 
 type PetDetailTab = 'history' | 'services' | 'data'
 
-export function PetsTab({ shopId }: Props) {
+export function PetsTab({ shopId, initialCustomerId, initialPetId, startNew=false }: Props) {
   const [pets, setPets] = useState<Pet[]>([])
   const [customers, setCustomers] = useState<ShopCustomer[]>([])
   const [loading, setLoading] = useState(true)
@@ -25,12 +28,12 @@ export function PetsTab({ shopId }: Props) {
   const [search,setSearch] = useState('')
   const [selected, setSelected] = useState<Pet | null>(null)
   const [toast, setToast] = useState<string | null>(null)
-  const [showForm, setShowForm] = useState(false)
+  const [showForm, setShowForm] = useState(startNew)
   const [uploading, setUploading] = useState(false)
   const [progress, setProgress] = useState(0)
 
   const [name, setName] = useState('')
-  const [customerId, setCustomerId] = useState('')
+  const [customerId, setCustomerId] = useState(initialCustomerId||'')
   const [newCustomerName, setNewCustomerName] = useState('')
   const [newCustomerPhone, setNewCustomerPhone] = useState('')
   const [size, setSize] = useState<PetSize>('medio')
@@ -54,14 +57,16 @@ export function PetsTab({ shopId }: Props) {
         .from('pets')
         .select('*, shop_customers(*)')
         .eq('shop_id', shopId)
+        .match(initialCustomerId ? {customer_id:initialCustomerId} : {})
         .order('name'),
       supabase.from('shop_customers').select('*').eq('shop_id', shopId).order('name'),
     ])
     setLoadError(petError || customerError ? 'Não foi possível carregar pets e responsáveis.' : '')
     setPets((p as Pet[]) || [])
+    if(initialPetId)setSelected(((p as Pet[])||[]).find(pet=>pet.id===initialPetId)||null)
     setCustomers((c as ShopCustomer[]) || [])
     setLoading(false)
-  }, [shopId])
+  }, [shopId,initialCustomerId,initialPetId])
 
   useEffect(() => {
     load()

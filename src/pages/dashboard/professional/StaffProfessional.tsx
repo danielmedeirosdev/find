@@ -44,11 +44,11 @@ export function StaffProfessional({ shop, barber, onUpdate }: Props) {
     >
       {activeTab === 'agenda' &&
         (isPet ? (
-          <PetAgenda shopId={shop.id} shopName={shop.name} barberId={barber.id} shopAgendaAccess={barber.can_manage_operations === true} />
+          <PetAgenda shopId={shop.id} shopName={shop.name} barberId={barber.id} shopAgendaAccess={barber.can_manage_operations === true} initialCustomerId={searchParams.get('novo')||undefined} focusBookingId={searchParams.get('atendimento')||undefined} />
         ) : (
           <AgendaTab shopId={shop.id} barberId={barber.id} />
         ))}
-      {activeTab === 'clients' && (operations ? <CustomersTab shopId={shop.id} /> : <StaffClientsTab shopId={shop.id} barberId={barber.id} />)}
+      {activeTab === 'clients' && (operations ? <CustomersTab shopId={shop.id} operationalOnly /> : <StaffClientsTab shopId={shop.id} barberId={barber.id} />)}
       {operations && activeTab === 'pets' && <PetsTab shopId={shop.id} />}
       {operations && activeTab === 'packages' && <PackagesTab shopId={shop.id} operationalOnly />}
       {activeTab === 'services' && (operations ? <PetServices shopId={shop.id} /> : <StaffServicesTab shopId={shop.id} />)}

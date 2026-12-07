@@ -1,200 +1,284 @@
-import {FinancialPeriodControl} from '../../../components/FinancialPeriodControl'
-import {saoPauloMonth,financialPeriod,allFinancialRows} from '../../../lib/financialPeriod'
-import { PaymentDateEditor } from '../../../components/PaymentDateEditor'
-import { BookingReceivables } from '../../../components/BookingReceivables'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { cashTotals, receiptTitle } from '../../../lib/finance'
-import { InlineError, LoadingBlock } from '../../../components/EmptyState'
-import { supabase } from '../../../lib/supabase'
-import { formatPrice, paymentMethodLabel } from '../../../lib/format'
-import type { FinancialTransaction, PaymentMethod } from '../../../lib/types'
-
-interface Props {
-  shopId: string
-}
-
-type Period = 'today' | 'week' | 'month'
-
-
-export function CashFlowTab({ shopId }: Props) {
-  const [transactions, setTransactions] = useState<FinancialTransaction[]>([])
-  const [period, setPeriod] = useState<Period>('month')
-  const [month,setMonth]=useState(saoPauloMonth)
-  const [loading, setLoading] = useState(true)
-  const [error,setError] = useState('')
-  const [showForm, setShowForm] = useState(false)
-  const [description, setDescription] = useState('')
-  const [amount, setAmount] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('pix')
-  const [saving, setSaving] = useState(false)
-
-  const load = useCallback(async () => {
-    setLoading(true)
-    const range=financialPeriod(period,month)
-    try {
-      const data=await allFinancialRows<FinancialTransaction>((from,to)=>{
-        let query=supabase.from('financial_receipts').select('*').eq('shop_id',shopId).gte('cash_date',range.start)
-        if(range.end)query=query.lt('cash_date',range.end)
-        return query.order('cash_date',{ascending:false}).order('created_at',{ascending:false}).order('id').range(from,to)
-      })
-      setError('');setTransactions(data)
-    } catch {setError('Não foi possível carregar o caixa completo. Tente novamente.');setTransactions([])}
-
-    setLoading(false)
-  }, [shopId, period, month])
-
-  useEffect(() => {
-    load()
-  }, [load])
-
-  const { balance, income, expenses } = useMemo(() => cashTotals(transactions),[transactions])
-
-  const addExpense = async () => {
-    const value = parseFloat(amount.replace(',', '.'))
-    if (!description.trim() || !Number.isFinite(value) || value <= 0) {setError('Informe uma descrição e um valor maior que zero.');return}
-
-    setSaving(true)
-    setError('')
-    const {error: saveError} = await supabase.from('financial_transactions').insert({
-      shop_id: shopId,
-      type: 'saida',
-      description: description.trim(),
-      amount: value,
-      payment_method: paymentMethod,
-    })
-    if(saveError){setError('Não foi possível salvar a despesa. Tente novamente.');setSaving(false);return}
-    setDescription('')
-    setAmount('')
-    setShowForm(false)
-    setSaving(false)
-    load()
+import { managementDate as formatDate } from "../../../lib/management";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { supabase } from "../../../lib/supabase";
+import { cents, paymentToday } from "../../../lib/finance";
+import {
+  managementRange,
+  type RangePreset,
+  type FinanceSummary,
+  inputClass,
+} from "../../../lib/management";
+import { formatPrice, paymentMethodLabel } from "../../../lib/format";
+import type { PaymentMethod } from "../../../lib/types";
+import {
+  Section,
+  Metric,
+  PeriodPicker,
+  Quiet,
+  actionClass,
+} from "../../../components/management/Primitives";
+import { FinanceCharts } from "../../../components/management/FinanceCharts";
+import { Purchases } from "../../../components/management/Purchases";
+import { Receipts } from "../../../components/management/Receipts";
+export function CashFlowTab({ shopId }: { shopId: string }) {
+  const [, navigate] = useSearchParams();
+  const [preset, setPreset] = useState<RangePreset>("month"),
+    [from, setFrom] = useState(paymentToday),
+    [to, setTo] = useState(paymentToday),
+    [data, setData] = useState<FinanceSummary | null>(null),
+    [loading, setLoading] = useState(true),
+    [error, setError] = useState(""),
+    [version, setVersion] = useState(0);
+  const [showForm, setShowForm] = useState(false),
+    [description, setDescription] = useState(""),
+    [amount, setAmount] = useState(""),
+    [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("pix"),
+    [paidOn, setPaidOn] = useState(paymentToday),
+    [saving, setSaving] = useState(false),
+    [saveError, setSaveError] = useState("");
+  let range: { from: string; to: string } | null = null;
+  let rangeError = "";
+  try {
+    range = managementRange(preset, from, to);
+  } catch {
+    rangeError = "Confira o início e o fim do período.";
   }
-
-  if(loading) return <LoadingBlock label="Carregando caixa..."/>
-  if(error && !loading) return <div><InlineError message={error}/><button type="button" onClick={()=>void load()} className="mt-3 text-brass">Tentar novamente</button></div>
-
+  const start = range?.from,
+    end = range?.to;
+  const load = () => setVersion((v) => v + 1);
+  useEffect(() => {
+    let current = true;
+    if (!start || !end) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError("");
+    void supabase
+      .rpc("management_finance", {
+        p_shop_id: shopId,
+        p_start: start,
+        p_end: end,
+      })
+      .then((r) => {
+        if (!current) return;
+        if (r.error) {
+          setData(null);
+          setError("Não foi possível carregar o financeiro completo.");
+        } else setData(r.data);
+        setLoading(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [shopId, start, end, version]);
+  const [expenseRequestId, setExpenseRequestId] = useState(() =>
+    crypto.randomUUID(),
+  );
+  const addExpense = async () => {
+    if (saving) return;
+    const value = Number(amount.replace(",", "."));
+    if (
+      !description.trim() ||
+      !Number.isFinite(value) ||
+      value <= 0 ||
+      !paidOn ||
+      paidOn > paymentToday()
+    ) {
+      setSaveError("Confira a descrição, o valor e a data.");
+      return;
+    }
+    setSaving(true);
+    setSaveError("");
+    try {
+      const r = await supabase.rpc("record_management_expense", {
+        p_shop_id: shopId,
+        p_description: description.trim(),
+        p_amount: value,
+        p_method: paymentMethod,
+        p_paid_on: paidOn,
+        p_request_id: expenseRequestId,
+      });
+      if (r.error) throw r.error;
+      setDescription("");
+      setAmount("");
+      setShowForm(false);
+      setExpenseRequestId(crypto.randomUUID());
+      load();
+    } catch {
+      setSaveError("Não foi possível confirmar a despesa. Tente novamente.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const tutor = (id: string) => navigate({ aba: "customers", tutor: id });
   return (
-    <div className="of-workspace">
-      {error && <InlineError message={error}/>}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div className="of-workspace space-y-5">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl text-white">Fluxo de Caixa</h2>
-          <p className="text-sm text-charcoal-muted mt-1">Recebimentos e despesas pela data efetiva. Registros antigos sem data informada usam a data de registro nos totais.</p>
+          <h2 className="text-2xl font-semibold text-white">Financeiro</h2>
+          <p className="mt-1 text-sm text-stone-400">
+            {range
+              ? formatDate(range.from) + " a " + formatDate(range.to)
+              : "Selecione um período"}{" "}
+            · São Paulo
+          </p>
         </div>
         <button
-          onClick={() => setShowForm(true)}
-          className="rounded-lg bg-brass px-4 py-2 text-sm font-semibold text-charcoal"
+          className={actionClass}
+          onClick={() => {
+            setPaidOn(paymentToday());
+            setShowForm(true);
+          }}
         >
-          + Lançamento manual
+          Registrar despesa
         </button>
-      </div>
-
-      <BookingReceivables shopId={shopId} onReceived={()=>void load()}/>
-      <FinancialPeriodControl period={period} month={month} onPeriod={setPeriod} onMonth={setMonth}/>
-
-
-      <div className="mb-6 of-work-panel">
-        <div className="of-service-facts mb-5"><div><span>Recebido no período</span><strong>{formatPrice(income)}</strong></div><div><span>Despesas no período</span><strong>{formatPrice(expenses)}</strong></div></div><p className="text-sm text-charcoal-muted">Saldo do período</p>
-        <p className={`font-mono text-3xl ${balance >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-          {formatPrice(balance)}
-        </p>
-      </div>
-
+      </header>
+      <PeriodPicker
+        preset={preset}
+        onPreset={setPreset}
+        from={from}
+        to={to}
+        onFrom={setFrom}
+        onTo={setTo}
+      />
       {showForm && (
-        <div className="mb-6 of-work-panel space-y-4">
-          <h3 className="font-medium text-white">Nova despesa</h3>
-          <input
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Descrição (ex: Aluguel)"
-            className="w-full rounded-lg border border-charcoal-light bg-charcoal px-4 py-2 text-white focus:border-brass focus:outline-none"
-          />
-          <input
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="Valor (ex: 1500.00)"
-            className="w-full rounded-lg border border-charcoal-light bg-charcoal px-4 py-2 text-white focus:border-brass focus:outline-none"
-          />
-          <div className="grid grid-cols-3 gap-2">
-            {(['pix', 'cartao', 'dinheiro'] as PaymentMethod[]).map((method) => (
-              <button
-                key={method}
-                type="button"
-                onClick={() => setPaymentMethod(method)}
-                className={`rounded-lg border px-3 py-2 text-sm ${
-                  paymentMethod === method
-                    ? 'border-brass bg-brass/10 text-brass'
-                    : 'border-charcoal-light text-charcoal-muted'
-                }`}
-              >
-                {paymentMethodLabel(method)}
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setShowForm(false)}
-              className="flex-1 rounded-lg border border-charcoal-light py-2 text-charcoal-muted"
-            >
-              Cancelar
-            </button>
-            <button
-              onClick={addExpense}
-              disabled={saving}
-              className="flex-1 rounded-lg bg-brass py-2 font-semibold text-charcoal disabled:opacity-50"
-            >
-              {saving ? 'Salvando...' : 'Salvar despesa'}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {loading ? (
-        <p className="text-charcoal-muted">Carregando...</p>
-      ) : transactions.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-charcoal-light px-5 py-10 text-center">
-          <p className="text-white font-medium">Nenhum lançamento neste período.</p>
-          <p className="mt-2 text-sm text-charcoal-muted">
-            Recebimentos e despesas manuais aparecem aqui.
-          </p>
-          <button
-            type="button"
-            onClick={() => setShowForm(true)}
-            className="mt-5 rounded-lg bg-brass px-4 py-2.5 text-sm font-semibold text-charcoal"
+        <Section title="Nova despesa">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void addExpense();
+            }}
+            className="grid gap-3 sm:grid-cols-2"
           >
-            Registrar despesa
+            <label className="text-sm sm:col-span-2">
+              Descrição
+              <input
+                required
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className={inputClass}
+              />
+            </label>
+            <label className="text-sm">
+              Valor
+              <input
+                required
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className={inputClass}
+              />
+            </label>
+            <label className="text-sm">
+              Data do pagamento
+              <input
+                required
+                type="date"
+                value={paidOn}
+                max={paymentToday()}
+                onChange={(e) => setPaidOn(e.target.value)}
+                className={inputClass}
+              />
+            </label>
+            <label className="text-sm">
+              Forma de pagamento
+              <select
+                value={paymentMethod}
+                onChange={(e) =>
+                  setPaymentMethod(e.target.value as PaymentMethod)
+                }
+                className={inputClass}
+              >
+                {(["pix", "cartao", "dinheiro"] as PaymentMethod[]).map((m) => (
+                  <option key={m} value={m}>
+                    {paymentMethodLabel(m)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {saveError && (
+              <p role="alert" className="text-sm text-rose-300 sm:col-span-2">
+                {saveError}
+              </p>
+            )}
+            <div className="flex gap-2 sm:col-span-2">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => setShowForm(false)}
+                className={actionClass}
+              >
+                Cancelar
+              </button>
+              <button disabled={saving} className={actionClass}>
+                {saving ? "Salvando…" : "Salvar despesa"}
+              </button>
+            </div>
+          </form>
+        </Section>
+      )}
+      {rangeError ? (
+        <p role="alert" className="text-amber-300">
+          {rangeError}
+        </p>
+      ) : loading ? (
+        <Quiet>Carregando financeiro…</Quiet>
+      ) : error ? (
+        <div role="alert">
+          <p>{error}</p>
+          <button className={actionClass} onClick={load}>
+            Tentar novamente
           </button>
         </div>
       ) : (
-        <div className="space-y-3">
-          {transactions.map((t) => (
-            <div
-              key={t.id}
-              className="flex flex-wrap items-center justify-between gap-2 of-work-panel"
-            >
-              <div>
-                <p className="break-words text-white">{receiptTitle(t)}</p>
-                {t.service_name && <p className="mt-1 break-words text-sm text-charcoal-muted">{t.service_name}</p>}
-                {t.payment_status && <p className="text-xs text-brass">{t.payment_status}</p>}
-                <p className="text-xs text-charcoal-muted">
-                  {t.paid_on ? `Pago em ${t.paid_on.split('-').reverse().join('/')}` : `Data do pagamento não informada · Registro ${new Date(t.created_at).toLocaleDateString('pt-BR')}`} ·{' '}
-                  {paymentMethodLabel(t.payment_method)}
-                </p>
-                {t.booking_date && <p className="text-xs text-charcoal-muted">Atendimento: {t.booking_date.split('-').reverse().join('/')}</p>}
-                <PaymentDateEditor transaction={t} onSaved={()=>void load()}/>
-              </div>
-              <p
-                className={`font-mono text-lg ${
-                  t.type === 'entrada' ? 'text-green-400' : 'text-red-400'
-                }`}
-              >
-                {t.type === 'entrada' ? '+' : '-'}
-                {formatPrice(Number(t.amount))}
-              </p>
+        data && (
+          <>
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <Metric
+                label="Recebido"
+                value={formatPrice(Number(data.income))}
+                tone="paid"
+                hint="No período selecionado"
+              />
+              <Metric
+                label="A receber"
+                value={formatPrice(Number(data.receivable))}
+                tone="attention"
+                hint="Todas as pendências acumuladas"
+              />
+              <Metric
+                label="Despesas pagas"
+                value={formatPrice(Number(data.expenses))}
+                hint="No período selecionado"
+              />
+              <Metric
+                label="Saldo realizado"
+                value={formatPrice(
+                  (cents(data.income) - cents(data.expenses)) / 100,
+                )}
+                hint="Recebido menos despesas; não é lucro líquido"
+              />
             </div>
-          ))}
-        </div>
+            <FinanceCharts data={data} />
+            <Receipts
+              shopId={shopId}
+              from={start}
+              to={end}
+              version={version}
+              onChanged={load}
+              onTutor={tutor}
+            />
+            <Purchases
+              key={version}
+              shopId={shopId}
+              onChanged={load}
+              onTutor={tutor}
+            />
+          </>
+        )
       )}
     </div>
-  )
+  );
 }
