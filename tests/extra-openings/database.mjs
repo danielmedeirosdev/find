@@ -28,7 +28,7 @@ grant select on public.public_shops to anon,authenticated;`)
 await db.exec(read('supabase/migrations/20260901220704_add_shop_closures.sql').replace(/NOTIFY pgrst[^;]*;/g, ''))
 await db.exec(`create function private.enforce_booking_availability() returns trigger language plpgsql as $$begin return new; end$$;
 create trigger bookings_enforce_availability before insert or update of shop_id,barber_id,date,time,duration_minutes,status on public.bookings for each row execute function private.enforce_booking_availability();`)
-await db.exec(read('supabase/migrations/20261208213000_shop_extra_openings.sql').replace(/NOTIFY pgrst[^;]*;/g, ''))
+await db.exec(read('supabase/migrations/20261208212054_shop_extra_openings.sql').replace(/NOTIFY pgrst[^;]*;/g, ''))
 
 const id = n => '00000000-0000-0000-0000-' + String(n).padStart(12, '0')
 const owner = id(1), stranger = id(2), shop = id(10), worker = id(40), formerWorker = id(41)
