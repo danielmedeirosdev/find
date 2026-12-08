@@ -1,6 +1,6 @@
 import { timeToMinutes, minutesToTime } from './format'
 import { supabase } from './supabase'
-import type { BarberSchedule, BarberTimeOff, PublicBookingSlot, Service, ServiceBarber, ShopClosure } from './types'
+import type { BarberSchedule, BarberTimeOff, PublicBookingSlot, Service, ServiceBarber, ShopClosure, ShopExtraOpening } from './types'
 
 export function localDateIso(date = new Date()): string {
   const year = date.getFullYear()
@@ -68,6 +68,20 @@ export async function loadPublicShopClosures(shopId: string, today = bookingCloc
   return (data as ShopClosure[]) || []
 }
 
+export async function loadPublicShopExtraOpenings(shopId: string, today = bookingClock().date): Promise<ShopExtraOpening[]> {
+  const { data, error } = await supabase
+    .from('shop_extra_openings')
+    .select('id, shop_id, opens_on, start_time, end_time, label')
+    .eq('shop_id', shopId)
+    .gte('opens_on', today)
+    .order('opens_on')
+
+  if (error) {
+    throw new Error('Não foi possível carregar os dias extras de atendimento. Tente novamente.')
+  }
+  return (data as ShopExtraOpening[]) || []
+}
+
 
 const SLOT_INTERVAL = 15
 const DEFAULT_SLOT_DURATION = 30
@@ -101,6 +115,69 @@ function rangesOverlap(
   endB: number
 ): boolean {
   return startA < endB && startB < endA
+}
+
+export function getExtraOpeningForDate(
+  extraOpenings: ShopExtraOpening[],
+  date: string
+): ShopExtraOpening | undefined {
+  return extraOpenings.find((item) => item.opens_on === date)
+}
+
+/**
+ * Jornada de um profissional numa data. Num dia extra, o horário do dia extra
+ * substitui a escala semanal de quem tem pelo menos um dia ativo (mesma regra
+ * do trigger private.enforce_booking_availability).
+ */
+export function getScheduleForDate(
+  schedules: BarberSchedule[],
+  professionalId: string,
+  date: string,
+  extraOpenings: ShopExtraOpening[] = []
+): BarberSchedule | undefined {
+  const own = schedules.filter((s) => s.barber_id === professionalId)
+  const dayOfWeek = new Date(`${date}T12:00:00`).getDay()
+  const extra = getExtraOpeningForDate(extraOpenings, date)
+  if (extra && own.some((s) => s.is_active)) {
+    return {
+      id: `extra-${extra.id}`,
+      barber_id: professionalId,
+      day_of_week: dayOfWeek,
+      is_active: true,
+      start_time: extra.start_time,
+      end_time: extra.end_time,
+    }
+  }
+  return getScheduleForDay(own, dayOfWeek)
+}
+
+/** Dias da semana oferecidos: escala semanal mais os dias extras futuros. */
+export function getBookableWeekdays(
+  schedules: BarberSchedule[],
+  extraOpenings: ShopExtraOpening[] = [],
+  today = bookingClock().date
+): number[] {
+  const weekly = getActiveDays(schedules)
+  if (weekly.length === 0) return []
+  const extra = extraOpenings
+    .filter((item) => item.opens_on >= today)
+    .map((item) => new Date(`${item.opens_on}T12:00:00`).getDay())
+  return [...new Set([...weekly, ...extra])].sort((a, b) => a - b)
+}
+
+/** Próximas datas de um dia da semana, incluindo dias extras dessa semana. */
+export function getBookableDatesForDay(
+  dayOfWeek: number,
+  extraOpenings: ShopExtraOpening[] = [],
+  count = 12,
+  from = bookingClock().date
+): string[] {
+  const weekly = getNextDatesForDay(dayOfWeek, count, from)
+  const last = weekly[weekly.length - 1] || from
+  const extra = extraOpenings
+    .map((item) => item.opens_on)
+    .filter((date) => date >= from && date <= last && new Date(`${date}T12:00:00`).getDay() === dayOfWeek)
+  return [...new Set([...weekly, ...extra])].sort()
 }
 
 export function getAvailableSlots(
@@ -189,6 +266,7 @@ export interface BookingAvailability {
   occupiedSlots: PublicBookingSlot[]
   timeOff: BarberTimeOff[]
   closures: ShopClosure[]
+  extraOpenings?: ShopExtraOpening[]
   mappings: ServiceBarber[]
 }
 
@@ -207,13 +285,14 @@ export async function loadBookingAvailability(shopId: string, professionalIds: s
   // it can be rejected as elapsed, even with a slow network or a wrong device clock.
   const serverClock = { serverTime: serverTime + receivedAt - startedAt, measuredAt: receivedAt }
   const today = bookingClock(bookingNow(serverClock)).date
-  const [scheduleResult, mappingResult, occupiedSlots, timeOff, closures] = await Promise.all([
+  const [scheduleResult, mappingResult, occupiedSlots, timeOff, closures, extraOpenings] = await Promise.all([
     professionalIds.length ? supabase.from('barber_schedule').select('*').in('barber_id', professionalIds) : Promise.resolve({ data: [], error: null }),
     supabase.from('service_barbers').select('*').eq('shop_id', shopId),
     loadOccupiedSlots(shopId, today), loadPublicTimeOff(shopId, today), loadPublicShopClosures(shopId, today),
+    loadPublicShopExtraOpenings(shopId, today),
   ])
   if (scheduleResult.error || mappingResult.error) throw new Error('Não foi possível carregar a disponibilidade da equipe. Tente novamente.')
-  return { serverClock, schedules: scheduleResult.data || [], mappings: mappingResult.data || [], occupiedSlots, timeOff, closures }
+  return { serverClock, schedules: scheduleResult.data || [], mappings: mappingResult.data || [], occupiedSlots, timeOff, closures, extraOpenings }
 }
 
 export function availableBookingTimes(
@@ -221,7 +300,7 @@ export function availableBookingTimes(
 ): string[] {
   const clock = bookingClock(now)
   if (date < clock.date) return []
-  const schedule = getScheduleForDay(availability.schedules.filter(s => s.barber_id === professionalId), new Date(`${date}T12:00:00`).getDay())
+  const schedule = getScheduleForDate(availability.schedules, professionalId, date, availability.extraOpenings)
   if (!schedule) return []
   return getAvailableSlots(schedule, availability.occupiedSlots, [], date, duration, availability.timeOff, availability.closures)
     .filter(time => date > clock.date || time > clock.time)
@@ -232,14 +311,12 @@ export function isShopClosedOnDate(
   timeOff: BarberTimeOff[],
   barberIds: string[],
   date: string,
-  shopClosures: ShopClosure[] = []
+  shopClosures: ShopClosure[] = [],
+  extraOpenings: ShopExtraOpening[] = []
 ): boolean {
   if (getShopClosureForDate(shopClosures, date)) return true
-  const dayOfWeek = new Date(`${date}T12:00:00`).getDay()
   const activeProfessionals = new Set(
-    schedules
-      .filter((schedule) => schedule.is_active && schedule.day_of_week === dayOfWeek && barberIds.includes(schedule.barber_id))
-      .map((schedule) => schedule.barber_id)
+    barberIds.filter((professionalId) => getScheduleForDate(schedules, professionalId, date, extraOpenings))
   )
   if (activeProfessionals.size === 0) return true
 
