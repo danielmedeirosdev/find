@@ -259,6 +259,17 @@ export interface ShopClosure {
   created_at?: string
 }
 
+/** Data avulsa em que o estabelecimento abre fora da escala semanal. */
+export interface ShopExtraOpening {
+  id: string
+  shop_id: string
+  opens_on: string
+  start_time: string
+  end_time: string
+  label: string
+  created_at?: string
+}
+
 export interface PetConsultation {
   id: string
   shop_id: string

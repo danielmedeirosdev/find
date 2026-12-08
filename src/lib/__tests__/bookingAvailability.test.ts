@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { availableBookingTimes, bookingClock, bookingNow, eligibleProfessionals, getAvailableSlots, getNextDatesForDay, getShopClosureForDate, isShopClosedOnDate, localDateIso, type BookingAvailability } from '../booking'
-import type { BarberSchedule, BarberTimeOff, Service, ShopClosure } from '../types'
+import { availableBookingTimes, bookingClock, bookingNow, eligibleProfessionals, getAvailableSlots, getBookableDatesForDay, getBookableWeekdays, getNextDatesForDay, getScheduleForDate, getShopClosureForDate, isShopClosedOnDate, localDateIso, type BookingAvailability } from '../booking'
+import type { BarberSchedule, BarberTimeOff, Service, ShopClosure, ShopExtraOpening } from '../types'
 
 const schedule: BarberSchedule = {
   id: 'schedule-1',
@@ -152,5 +152,49 @@ describe('shared public and internal calendar', () => {
   })
   it('uses the selected weekday for upcoming calendar dates', () => {
     expect(getNextDatesForDay(1, 2, '2026-09-08')).toEqual(['2026-09-14', '2026-09-21'])
+  })
+})
+
+describe('extra opening days', () => {
+  // professional-1 works Mondays only; 2026-09-08 is a Tuesday.
+  const extraTuesday: ShopExtraOpening = { id: 'extra-1', shop_id: 'shop-1', opens_on: '2026-09-08', start_time: '10:00', end_time: '12:00', label: 'Dia extra' }
+  const availability: BookingAvailability = { schedules: [schedule], occupiedSlots: [], timeOff: [], closures: [], extraOpenings: [extraTuesday], mappings: [] }
+  const now = new Date('2026-09-07T13:07:00Z')
+
+  it('opens a weekday that is normally off, only on that date', () => {
+    const slots = availableBookingTimes(availability, 'professional-1', '2026-09-08', 60, now)
+    expect(slots[0]).toBe('10:00')
+    expect(slots[slots.length - 1]).toBe('11:00')
+    expect(availableBookingTimes(availability, 'professional-1', '2026-09-15', 60, now)).toEqual([])
+  })
+
+  it('replaces the weekly hours when the date is already a working day', () => {
+    const extraMonday = { ...extraTuesday, opens_on: '2026-09-14', start_time: '14:00', end_time: '16:00' }
+    expect(getScheduleForDate([schedule], 'professional-1', '2026-09-14', [extraMonday])).toMatchObject({ start_time: '14:00', end_time: '16:00', is_active: true })
+    expect(getScheduleForDate([schedule], 'professional-1', '2026-09-21', [extraMonday])).toMatchObject({ start_time: '09:00', end_time: '13:00' })
+  })
+
+  it('does not open the day for professionals without any active schedule', () => {
+    expect(getScheduleForDate([{ ...schedule, is_active: false }], 'professional-1', '2026-09-08', [extraTuesday])).toBeUndefined()
+    expect(availableBookingTimes(availability, 'professional-2', '2026-09-08', 60, now)).toEqual([])
+  })
+
+  it('keeps closures and full-day time off above the extra day', () => {
+    const closure = { ...holiday, starts_on: '2026-09-08', ends_on: '2026-09-08' }
+    expect(availableBookingTimes({ ...availability, closures: [closure] }, 'professional-1', '2026-09-08', 60, now)).toEqual([])
+    expect(availableBookingTimes({ ...availability, timeOff: [timeOff({ starts_on: '2026-09-08', ends_on: '2026-09-08' })] }, 'professional-1', '2026-09-08', 60, now)).toEqual([])
+  })
+
+  it('offers the extra weekday and its date in the picker', () => {
+    expect(getBookableWeekdays([schedule], [extraTuesday], '2026-09-07')).toEqual([1, 2])
+    expect(getBookableWeekdays([schedule], [extraTuesday], '2026-09-09')).toEqual([1])
+    expect(getBookableWeekdays([], [extraTuesday], '2026-09-07')).toEqual([])
+    expect(getBookableDatesForDay(2, [extraTuesday], 4, '2026-09-07')).toContain('2026-09-08')
+    expect(getBookableDatesForDay(1, [extraTuesday], 2, '2026-09-07')).toEqual(['2026-09-07', '2026-09-14'])
+  })
+
+  it('reports the shop open on an extra day', () => {
+    expect(isShopClosedOnDate([schedule], [], ['professional-1'], '2026-09-08')).toBe(true)
+    expect(isShopClosedOnDate([schedule], [], ['professional-1'], '2026-09-08', [], [extraTuesday])).toBe(false)
   })
 })

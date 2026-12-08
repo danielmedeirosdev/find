@@ -25,6 +25,7 @@ import { EmptyState, InlineError, LoadingBlock } from '../../../../components/Em
 import { userFacingError } from '../../../../lib/userFacingError'
 import { ProfessionalTimeOff } from '../../../../components/ProfessionalTimeOff'
 import { ShopClosures } from '../../../../components/ShopClosures'
+import { ShopExtraOpenings } from '../../../../components/ShopExtraOpenings'
 import { bookingTotal } from '../../../../lib/finance'
 import { loadBookingAvailability, availableBookingTimes, eligibleProfessionals, localDateIso } from '../../../../lib/booking'
 import { BookingSchedulePicker } from '../../../../components/BookingSchedulePicker'
@@ -442,10 +443,11 @@ export function PetAgenda({ shopId, shopName, barberId, shopAgendaAccess = false
           <div className="flex gap-3">{newStep>1 && <button type="button" onClick={()=>setNewStep(newStep-1)} className="rounded-xl border border-white/20 px-5 py-3 text-white">Voltar</button>}<button type="submit" disabled={savingNew || (newStep===3 && !scheduleValid)} className="flex-1 rounded-xl bg-brass px-5 py-3 font-semibold text-charcoal-dark disabled:opacity-50">{savingNew?'Salvando...':newStep===3?'Confirmar agendamento':'Continuar'}</button></div>
         </form>}
       </section>}
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2>{barberId && !shopAgendaAccess ? 'Minha agenda' : 'Agenda da loja'}</h2><button type="button" onClick={()=>setShowAvailability(v=>!v)} className="rounded-lg border border-charcoal-light px-3 text-sm text-charcoal-muted">Folgas e feriados</button></header>
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2>{barberId && !shopAgendaAccess ? 'Minha agenda' : 'Agenda da loja'}</h2><button type="button" onClick={()=>setShowAvailability(v=>!v)} className="rounded-lg border border-charcoal-light px-3 text-sm text-charcoal-muted">Folgas, feriados e dias extras</button></header>
       {showAvailability ? (
         <div className="mb-6 space-y-4">
           {!barberId ? <ShopClosures shopId={shopId} /> : null}
+          {!barberId ? <ShopExtraOpenings shopId={shopId} /> : null}
           <ProfessionalTimeOff shopId={shopId} barberId={barberId} />
         </div>
       ) : null}

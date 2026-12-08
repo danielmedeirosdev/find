@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { availableBookingTimes, bookingClock, bookingNow, eligibleProfessionals, getActiveDays, getNextDatesForDay, loadBookingAvailability } from '../lib/booking'
+import { availableBookingTimes, bookingClock, bookingNow, eligibleProfessionals, getBookableDatesForDay, getBookableWeekdays, loadBookingAvailability } from '../lib/booking'
 import type { BookingAvailability } from '../lib/booking'
 import { formatDuration } from '../lib/format'
 import { DAY_NAMES } from '../lib/types'
@@ -70,10 +70,12 @@ export function BookingSchedulePicker({ shopId, professionals, serviceIds, durat
   const eligible = availability ? eligibleProfessionals(professionals, serviceIds, availability.mappings) : []
   const professionalIsEligible = eligible.some(item => item.id === value.professionalId)
   const schedules = availability?.schedules.filter(item => item.barber_id === value.professionalId) || []
-  const activeDays = [...new Set(getActiveDays(schedules))]
+  const today = bookingClock(now).date
+  const extraOpenings = availability?.extraOpenings || []
+  const activeDays = getBookableWeekdays(schedules, extraOpenings, today)
   const calendar = availability && excludeBooking ? { ...availability, occupiedSlots: availability.occupiedSlots.filter(slot => !(slot.barber_id === excludeBooking.professionalId && slot.date === excludeBooking.date && slot.time.slice(0, 5) === excludeBooking.time.slice(0, 5))) } : availability
   const timesFor = (date: string) => calendar && professionalIsEligible ? availableBookingTimes(calendar, value.professionalId, date, duration, now) : []
-  const dates = day === null ? [] : getNextDatesForDay(day, 12, bookingClock(now).date).filter(date => timesFor(date).length > 0).slice(0, 8)
+  const dates = day === null ? [] : getBookableDatesForDay(day, extraOpenings, 12, today).filter(date => timesFor(date).length > 0).slice(0, 8)
   const slots = value.date ? timesFor(value.date) : []
   const valid = !loading && !error && professionalIsEligible && !!value.date && slots.includes(value.time)
 
