@@ -140,26 +140,26 @@ export function ShopExtraOpenings({ shopId }: Props) {
   const inputClass = 'mt-1.5 min-h-11 w-full rounded-xl border border-charcoal-light bg-charcoal px-3 text-sm text-white outline-none placeholder:text-charcoal-muted/60 focus:border-brass'
 
   return (
-    <section data-testid="shop-extra-openings" className="rounded-2xl border border-pet/25 bg-pet/5 p-4 sm:p-5">
+    <section data-testid="shop-extra-openings" className="rounded-2xl border border-brass/25 bg-brass/5 p-4 sm:p-5">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pet/10 text-pet-light">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brass/10 text-brass">
             <AppIcon name="agenda" size={20} />
           </span>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-pet-light">Estabelecimento</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brass">Estabelecimento</p>
             <h3 className="mt-1 text-lg font-semibold text-white">Dias extras</h3>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-charcoal-muted">Abra uma data fora da escala semanal. O horário vale para toda a equipe nesse dia.</p>
           </div>
         </div>
-        <span className="rounded-full bg-pet/10 px-3 py-1 text-xs text-pet-light">
+        <span className="rounded-full bg-brass/10 px-3 py-1 text-xs text-brass">
           {items.length} {items.length === 1 ? 'dia extra' : 'dias extras'}
         </span>
       </div>
 
       {error ? <div className="mb-4"><InlineError message={error} /></div> : null}
       {notice ? (
-        <p role="status" className="mb-4 rounded-xl border border-pet/20 bg-charcoal/40 px-4 py-3 text-sm leading-6 text-pet-light">
+        <p role="status" className="mb-4 rounded-xl border border-brass/20 bg-charcoal/40 px-4 py-3 text-sm leading-6 text-brass-light">
           {notice}
         </p>
       ) : null}
@@ -182,7 +182,7 @@ export function ShopExtraOpenings({ shopId }: Props) {
           <input type="time" step={900} value={endTime} onChange={(event) => setEndTime(event.target.value)} className={inputClass} />
         </label>
         <div className="flex items-end sm:col-span-2 lg:col-span-2">
-          <button type="button" onClick={save} disabled={saving} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-pet px-4 text-sm font-semibold text-charcoal transition hover:brightness-110 disabled:opacity-50">
+          <button type="button" onClick={save} disabled={saving} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brass px-4 text-sm font-semibold text-charcoal transition hover:brightness-110 disabled:opacity-50">
             <AppIcon name="check" size={17} />
             {saving ? 'Salvando...' : 'Abrir dia'}
           </button>
