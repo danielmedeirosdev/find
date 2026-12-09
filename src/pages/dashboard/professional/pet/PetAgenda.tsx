@@ -485,11 +485,12 @@ export function PetAgenda({ shopId, shopName, barberId, shopAgendaAccess = false
         </p>
       </section>
 
-      <details className="group mb-4 ml-auto w-fit max-w-full rounded-lg border border-charcoal-light bg-charcoal-dark/30 px-3 py-2">
-        <summary className="cursor-pointer list-none font-medium text-white">
-          <span className="flex items-center gap-2 text-xs">Buscar histórico <span className="font-normal text-brass group-open:hidden">cliente ou pet</span></span>
+      <div className="mb-4 grid gap-2 sm:flex sm:flex-wrap sm:items-start">
+      <details className="group w-full rounded-xl border border-charcoal-light bg-charcoal-dark/30 px-3 sm:w-fit">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center text-sm text-white">
+          <span className="flex items-center gap-2">Buscar histórico <span className="text-brass group-open:hidden">cliente ou pet</span></span>
         </summary>
-        <div className="mt-4 w-[min(32rem,calc(100vw-3rem))]">
+        <div className="mb-3 mt-1 w-full sm:w-[min(32rem,calc(100vw-3rem))]">
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
             value={clientSearch}
@@ -536,7 +537,8 @@ export function PetAgenda({ shopId, shopName, barberId, shopAgendaAccess = false
         </div>
       </details>
 
-      {!barberId && <div className="mb-4 flex flex-wrap gap-2"><HistoricalBooking rules={sizeRules} discounts={weekdayDiscounts} shopId={shopId} services={shopServices} onSaved={()=>void load()}/><AgendaManagement loading={loading} shopId={shopId} bookings={filtered} date={selectedDay} services={shopServices} rules={sizeRules} onChanged={()=>void load()}/></div>}
+      {!barberId && <><HistoricalBooking rules={sizeRules} discounts={weekdayDiscounts} shopId={shopId} services={shopServices} onSaved={()=>void load()}/><AgendaManagement loading={loading} shopId={shopId} bookings={filtered} date={selectedDay} services={shopServices} rules={sizeRules} onChanged={()=>void load()}/></>}
+      </div>
       {loading ? <LoadingBlock label="Carregando agenda..." /> : loadError ? <button type="button" onClick={() => void load()} className="min-h-11 rounded-xl border border-charcoal-light px-4 text-sm text-white">Tentar novamente</button> : filtered.length === 0 ? (
         <EmptyState
           title="Nenhum agendamento neste dia."
@@ -564,53 +566,28 @@ export function PetAgenda({ shopId, shopName, barberId, shopAgendaAccess = false
                   <p className="mt-0.5 text-[10px] uppercase tracking-wider text-charcoal-muted">{formatDate(b.date)}</p>
                 </div>
 
-                <div className="flex flex-wrap justify-between gap-3">
-                  <div className="flex gap-3">
-                    {mainPet?.photo_url ? (
-                      <img
-                        src={mainPet.photo_url}
-                        alt=""
-                        className="h-10 w-10 rounded-xl object-cover"
-                      />
-                    ) : mainPet ? (
-                      <DefaultAvatar
-                        name={mainPet.name}
-                        className="h-10 w-10 rounded-xl text-lg"
-                      />
-                    ) : null}
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-brass">{b.barbers?.name || 'Profissional'}</p>
-                      {duration > 0 && (
-                        <p className="text-xs text-charcoal-muted mt-1">
-                          {formatDuration(duration)}
-                        </p>
-                      )}
+                <div className="flex items-start gap-3">
+                  {mainPet?.photo_url ? (
+                    <img src={mainPet.photo_url} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" />
+                  ) : mainPet ? (
+                    <DefaultAvatar name={mainPet.name} className="h-11 w-11 shrink-0 rounded-xl text-lg" />
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 break-words text-lg font-medium leading-tight text-white">
+                        {petList.length > 0 ? petList.map((p) => p.name).join(' · ') : customerLabel({name:b.shop_customers?.name ?? b.client_name,phone:b.client_phone})}
+                      </p>
+                      <span className="shrink-0 rounded-full bg-charcoal-light px-2 py-0.5 text-xs text-charcoal-muted">{bookingStatusLabel(status)}</span>
                     </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="inline-block rounded-full bg-charcoal-light px-2 py-0.5 text-xs text-charcoal-muted mb-1">
-                      {bookingStatusLabel(status)}
-                    </span>
-                    {petList.length > 0 ? (
-                      <>
-                        <p className="font-medium text-white text-lg">
-                          {petList.map((p) => p.name).join(' · ')}
-                        </p>
-                        <p className="text-sm text-charcoal-muted">
-                          {petList
-                            .map((p) => `${p.breed || 'Pet'} · ${petSizeLabel(p.size)}`)
-                            .join(' · ')}
-                        </p>
-                        <p className="text-sm text-white mt-1">Cliente: {customerLabel({name:b.shop_customers?.name ?? b.client_name,phone:b.client_phone})}</p>
-                        <p className="text-sm text-charcoal-muted">{b.client_phone}</p>
-                      </>
-                    ) : (
-                      <>
-                        <p className="font-medium text-white">{customerLabel({name:b.shop_customers?.name ?? b.client_name,phone:b.client_phone})}</p>
-                        <p className="text-sm text-charcoal-muted">{b.client_phone}</p>
-                      </>
+                    {petList.length > 0 && (
+                      <p className="mt-0.5 text-sm text-charcoal-muted">{petList.map((p) => `${p.breed || 'Pet'} · ${petSizeLabel(p.size)}`).join(' · ')}</p>
                     )}
                   </div>
+                </div>
+                <div className="mt-3 space-y-1 text-sm">
+                  {petList.length > 0 && <p className="break-words text-white">Cliente: {customerLabel({name:b.shop_customers?.name ?? b.client_name,phone:b.client_phone})}</p>}
+                  {b.client_phone && <p className="text-charcoal-muted">{b.client_phone}</p>}
+                  <p className="text-xs font-semibold uppercase tracking-wider text-brass">{b.barbers?.name || 'Profissional'}{duration > 0 && <span className="font-normal normal-case tracking-normal text-charcoal-muted"> · {formatDuration(duration)}</span>}</p>
                 </div>
                 <div className="mt-3 flex flex-wrap justify-between gap-2 border-t border-charcoal-light pt-3">
                   <div>

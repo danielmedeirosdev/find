@@ -37,6 +37,11 @@ for(const [width,label] of [[390,'celular'],[1280,'computador']]){
  await page.goto('http://127.0.0.1:4178/painel/dashboard?aba=agenda&onefind_test=1');
  const card=page.getByTestId('reschedule-button');
  await expect(card).toBeVisible({timeout:20000});
+ // Linha "‹ data ›" numa linha só e card alinhado à esquerda.
+ const nav=await page.locator('.agenda-day-navigation > *').evaluateAll(k=>k.map(e=>Math.round(e.getBoundingClientRect().bottom)));
+ expect(new Set(nav).size).toBe(1);
+ expect(await page.locator('article').first().evaluate(a=>[...a.querySelectorAll('p')].every(p=>getComputedStyle(p).textAlign!=='right'))).toBe(true);
+ await page.screenshot({path:`${out}/0-topo-${label}.png`});
  await card.scrollIntoViewIfNeeded();await page.screenshot({path:`${out}/1-agenda-${label}.png`});
  await card.click();
  const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();
@@ -46,11 +51,14 @@ for(const [width,label] of [[390,'celular'],[1280,'computador']]){
  await expect(dialog.getByRole('button',{name:'10:00',exact:true})).toHaveCount(0);
  await dialog.getByRole('button',{name:'09:00',exact:true}).click();
  await page.screenshot({path:`${out}/2-escolher-${label}.png`});
- // Dia fechado: o calendário mostra o aviso e nenhum horário.
- await dialog.getByTestId('other-date').fill(closed);
- await expect(dialog.getByText(/fechado nesta data/)).toBeVisible();
- await expect(dialog.getByRole('button',{name:'Confirmar remarcação'})).toBeDisabled();
- await page.screenshot({path:`${out}/3-dia-fechado-${label}.png`});
+ // Dia fechado nem aparece como opção; só datas com horário livre, e dá para ver mais.
+ await expect(dialog.locator(`[data-date="${closed}"]`)).toHaveCount(0);
+ await expect(dialog.locator(`[data-date="${tomorrow}"]`)).toHaveCount(1);
+ await expect(dialog.getByTestId('other-date')).toHaveCount(0);
+ const before=await dialog.locator('[data-date]').count();
+ await dialog.getByRole('button',{name:'Ver mais datas'}).click();
+ expect(await dialog.locator('[data-date]').count()).toBeGreaterThan(before);
+ await expect(dialog.locator(`[data-date="${closed}"]`)).toHaveCount(0);
  // Se outra pessoa ocupar o horário no meio tempo, o servidor recusa e nada muda.
  await dialog.getByRole('button',{name:/amanhã/i}).click();
  await dialog.getByRole('button',{name:'09:00',exact:true}).click();
@@ -72,7 +80,7 @@ for(const [width,label] of [[390,'celular'],[1280,'computador']]){
  await expect(page.getByText('09:00').first()).toBeVisible();
  await page.getByTestId('reschedule-button').scrollIntoViewIfNeeded();await page.screenshot({path:`${out}/5-novo-dia-${label}.png`});
  if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('horizontal overflow '+width);
- console.log('PASS remarcar hoje→amanhã, horário ocupado oculto, dia fechado bloqueado, conflito do servidor exibido, '+width+'px');
+ console.log('PASS remarcar hoje→amanhã, horário ocupado oculto, dia fechado nem aparece, conflito do servidor exibido, '+width+'px');
  await page.close();
 }
 expect(errors).toEqual([]);
