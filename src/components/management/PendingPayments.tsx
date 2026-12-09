@@ -8,18 +8,15 @@ import { Quiet, Section, actionClass } from "./Primitives";
 export function PendingPayments({
   rows,
   total,
-  totalAll,
   onChanged,
   onTutor,
 }: {
   rows: Purchase[];
   total: number;
-  totalAll: number;
   onChanged: () => void;
   onTutor?: (id: string) => void;
 }) {
   const [selected, setSelected] = useState<Purchase | null>(null);
-  const outside = Math.round((totalAll - total) * 100) / 100;
   return (
     <Section
       title="Pendências do período"
@@ -91,12 +88,6 @@ export function PendingPayments({
             </li>
           ))}
         </ul>
-      )}
-      {outside > 0 && (
-        <p className="mt-3 text-xs text-stone-400">
-          Outros períodos: {formatPrice(outside)} em aberto. Mude o período
-          acima para ver.
-        </p>
       )}
       {selected && (
         <ReceivePayment

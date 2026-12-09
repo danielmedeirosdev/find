@@ -279,7 +279,6 @@ export function CashFlowTab({ shopId }: { shopId: string }) {
             <PendingPayments
               rows={pending}
               total={pendingTotal(pending)}
-              totalAll={Number(data.receivable)}
               onChanged={load}
               onTutor={tutor}
             />

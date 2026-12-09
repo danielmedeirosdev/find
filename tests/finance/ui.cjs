@@ -50,7 +50,7 @@ for(const [width,label] of [[390,'celular'],[1280,'computador']]){
  await expect(section.getByRole('heading',{name:'Pendências do período'}).locator('..')).toContainText('R$ 190,00');
  await expect(page.getByText('A receber').locator('..')).toContainText('R$ 190,00');
  await expect(page.getByText('Recebido',{exact:true}).locator('..')).toContainText('R$ 500,00');
- await expect(section).toContainText('Outros períodos: R$ 45,00 em aberto');
+ await expect(section).not.toContainText('Outros períodos');
  // Divisão por origem e forma de pagamento continua.
  await expect(page.getByText('Serviços avulsos').first()).toBeVisible();
  await section.scrollIntoViewIfNeeded();await page.screenshot({path:`${out}/1-mes-com-pendencias-${label}.png`});
