@@ -29,6 +29,8 @@ import { ShopExtraOpenings } from '../../../../components/ShopExtraOpenings'
 import { bookingTotal } from '../../../../lib/finance'
 import { loadBookingAvailability, availableBookingTimes, eligibleProfessionals, localDateIso } from '../../../../lib/booking'
 import { BookingSchedulePicker } from '../../../../components/BookingSchedulePicker'
+import { RescheduleBookingModal } from '../../../../components/RescheduleBookingModal'
+import { canReschedule } from '../../../../lib/reschedule'
 import { BookingServicePicker } from '../../../../components/BookingServicePicker'
 import { BookingTransportFields } from '../../../../components/BookingTransportFields'
 import { BookingCustomerPicker } from '../../../../components/BookingCustomerPicker'
@@ -112,6 +114,8 @@ export function PetAgenda({ shopId, shopName, barberId, shopAgendaAccess = false
   const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null)
   const [showAvailability, setShowAvailability] = useState(false)
   const [editingBooking, setEditingBooking] = useState<BookingWithDetails | null>(null)
+  const [reschedulingBooking, setReschedulingBooking] = useState<BookingWithDetails | null>(null)
+  const [actionNotice, setActionNotice] = useState('')
   const [extraServiceIds, setExtraServiceIds] = useState<string[]>([])
   const [savingExtras, setSavingExtras] = useState(false)
   const [extraError, setExtraError] = useState('')
@@ -456,6 +460,9 @@ export function PetAgenda({ shopId, shopName, barberId, shopAgendaAccess = false
           <InlineError message={actionError || loadError} />
         </div>
       )}
+      {actionNotice && (
+        <p role="status" className="mb-4 rounded-xl border border-brass/30 bg-brass/10 px-4 py-3 text-sm text-brass-light">{actionNotice}</p>
+      )}
 
       <section aria-label="Consulta por dia" className="of-work-panel of-agenda-date-panel mb-4 min-w-0">
         <div className="of-week-strip" aria-label="Dias próximos">
@@ -619,10 +626,16 @@ export function PetAgenda({ shopId, shopName, barberId, shopAgendaAccess = false
                 </div>
           {b.customer_package_id && <p className="mt-3 text-xs font-medium text-brass">Sessão de pacote vinculada a este atendimento</p>}
           <BookingConfirmationReminder booking={b} shopName={shopName} due={pendingReminderIds.includes(b.id)} onUpdate={async()=>{await load();onReminderUpdate?.()}}/>
-          {['scheduled','confirmed','in_progress','awaiting_payment'].includes(status) && <button type="button" onClick={() => { setReservedMinutes(String(b.duration_minutes || 30)); setEditStaffId(b.barber_id); setEditingBooking(b); setExtraServiceIds([]); setExtraError('');setEditScheduleValid(false);setEditDate(b.date);setEditTime(b.time.slice(0,5));setEditNotes(b.notes||'') }}
+          {['scheduled','confirmed','in_progress','awaiting_payment'].includes(status) && <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          {canReschedule(status) && <button type="button" data-testid="reschedule-button" onClick={() => { setActionNotice(''); setReschedulingBooking(b) }}
+            className="min-h-11 w-full rounded-xl bg-brass/15 px-4 py-2.5 text-center text-sm font-semibold text-brass-light hover:bg-brass/25 sm:w-auto">
+            Remarcar
+          </button>}
+          <button type="button" onClick={() => { setReservedMinutes(String(b.duration_minutes || 30)); setEditStaffId(b.barber_id); setEditingBooking(b); setExtraServiceIds([]); setExtraError('');setEditScheduleValid(false);setEditDate(b.date);setEditTime(b.time.slice(0,5));setEditNotes(b.notes||'') }}
             className="min-h-11 w-full rounded-xl border border-brass/40 px-4 py-2.5 text-center text-sm font-medium text-brass hover:bg-brass/10 sm:w-auto">
             Editar / adicionar serviços
-          </button>}
+          </button>
+          </div>}
                 {['scheduled','confirmed','in_progress','awaiting_payment'].includes(status) && <BookingActions
                   compact
                   status={b.status}
@@ -674,6 +687,15 @@ export function PetAgenda({ shopId, shopName, barberId, shopAgendaAccess = false
             </button>
           </div>
         </Modal>
+      )}
+      {reschedulingBooking && (
+        <RescheduleBookingModal
+          booking={reschedulingBooking}
+          shopId={shopId}
+          professionals={barberId && !shopAgendaAccess ? teamList.filter(person=>person.id===barberId) : teamList}
+          onClose={() => setReschedulingBooking(null)}
+          onRescheduled={(message) => { setReschedulingBooking(null); setActionNotice(message); void load() }}
+        />
       )}
       {completingBooking && (
         <CompleteBookingModal

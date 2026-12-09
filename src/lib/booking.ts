@@ -306,6 +306,34 @@ export function availableBookingTimes(
     .filter(time => date > clock.date || time > clock.time)
 }
 
+/** Soma dias a uma data ISO (YYYY-MM-DD) pelo calendário, sem depender do fuso. */
+export function addDaysToIso(date: string, days: number): string {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
+}
+
+/**
+ * Próximas datas em que o profissional tem pelo menos um horário livre para a
+ * duração pedida. Usa as mesmas regras do agendamento: jornada, dias extras,
+ * fechamentos, folgas, conflitos e horário já passado.
+ */
+export function upcomingAvailableDates(
+  availability: BookingAvailability,
+  professionalId: string,
+  duration: number,
+  now = bookingNow(availability.serverClock),
+  days = 21,
+  limit = 10
+): string[] {
+  const start = bookingClock(now).date
+  const dates: string[] = []
+  for (let i = 0; i < days && dates.length < limit; i++) {
+    const date = addDaysToIso(start, i)
+    if (availableBookingTimes(availability, professionalId, date, duration, now).length > 0) dates.push(date)
+  }
+  return dates
+}
+
 export function isShopClosedOnDate(
   schedules: BarberSchedule[],
   timeOff: BarberTimeOff[],
