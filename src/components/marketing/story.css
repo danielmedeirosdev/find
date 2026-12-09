@@ -2054,3 +2054,45 @@ html:has(.mkt-site) {
 .mkt-hero-description {
   text-shadow: 0 1px 12px #111214e6, 0 0 2px #111214;
 }
+
+/* UX pass: readable minimum sizes and touch targets */
+.mkt-site .mkt-demo-bottom {
+  font-size: 11px;
+}
+.mkt-site .mkt-price-card small,
+.mkt-site .mkt-footer > small {
+  font-size: 12px;
+}
+.mkt-scroll-hint {
+  padding: 13px 6px;
+}
+@media (max-width: 700px) {
+  .mkt-site .mkt-hero-terms,
+  .mkt-site .mkt-scroll-hint,
+  .mkt-site .mkt-referral,
+  .mkt-site .mkt-footer p {
+    font-size: 13px;
+  }
+  .mkt-site .mkt-feature-tabs button span {
+    font-size: 12px;
+  }
+  .mkt-site .mkt-nav-start {
+    min-height: 44px;
+  }
+  .mkt-site .mkt-referral a,
+  .mkt-site .mkt-footer nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .mkt-site .mkt-footer nav {
+    gap: 0;
+    font-size: 14px;
+  }
+  .mkt-site .mkt-footer nav > span {
+    margin-bottom: 4px;
+  }
+}
+.mkt-site .mkt-text-link {
+  min-height: 44px;
+}
