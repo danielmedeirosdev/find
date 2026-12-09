@@ -23,6 +23,19 @@ export function StoryHeader() {
         }
       }}
     >
+      <a
+        className="mkt-skip"
+        href="#conteudo"
+        onClick={(e) => {
+          const main = document.querySelector("main");
+          if (!main) return;
+          e.preventDefault();
+          main.setAttribute("tabindex", "-1");
+          main.focus();
+        }}
+      >
+        Pular para o conteúdo
+      </a>
       <div className="mkt-nav">
         <Link to="/#inicio" aria-label="onefind — início">
           <BrandLogo />
