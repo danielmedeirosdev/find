@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { availableBookingTimes, bookingClock, bookingNow, eligibleProfessionals, getBookableDatesForDay, getBookableWeekdays, loadBookingAvailability } from '../lib/booking'
+import { addDaysToIso, availableBookingTimes, bookingClock, bookingNow, eligibleProfessionals, getBookableDatesForDay, getBookableWeekdays, getScheduleForDate, getShopClosureForDate, loadBookingAvailability, upcomingAvailableDates } from '../lib/booking'
 import type { BookingAvailability } from '../lib/booking'
 import { formatDuration } from '../lib/format'
 import { DAY_NAMES } from '../lib/types'
@@ -21,16 +21,19 @@ interface Props {
   onValidityChange: (valid: boolean) => void
   tone?: 'light' | 'dark'
   excludeBooking?: BookingScheduleSelection
+  /** Mostra as próximas datas livres direto (sem escolher o dia da semana antes). */
+  dateFirst?: boolean
 }
 
 /** Shared by public and internal booking: the same calendar, rules and slots. */
-export function BookingSchedulePicker({ shopId, professionals, serviceIds, duration, value, onChange, onValidityChange, tone = 'light', excludeBooking }: Props) {
+export function BookingSchedulePicker({ shopId, professionals, serviceIds, duration, value, onChange, onValidityChange, tone = 'light', excludeBooking, dateFirst = false }: Props) {
   const [availability, setAvailability] = useState<BookingAvailability | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [day, setDay] = useState<number | null>(value.date ? new Date(`${value.date}T12:00:00`).getDay() : null)
   const [now, setNow] = useState(() => new Date())
+  const [shownDates, setShownDates] = useState(10)
   // Parent callbacks can change identity without reloading the calendar.
   const callbacks = useRef({ onChange, onValidityChange })
   useEffect(() => { callbacks.current = { onChange, onValidityChange } }, [onChange, onValidityChange])
@@ -75,8 +78,15 @@ export function BookingSchedulePicker({ shopId, professionals, serviceIds, durat
   const activeDays = getBookableWeekdays(schedules, extraOpenings, today)
   const calendar = availability && excludeBooking ? { ...availability, occupiedSlots: availability.occupiedSlots.filter(slot => !(slot.barber_id === excludeBooking.professionalId && slot.date === excludeBooking.date && slot.time.slice(0, 5) === excludeBooking.time.slice(0, 5))) } : availability
   const timesFor = (date: string) => calendar && professionalIsEligible ? availableBookingTimes(calendar, value.professionalId, date, duration, now) : []
-  const dates = day === null ? [] : getBookableDatesForDay(day, extraOpenings, 12, today).filter(date => timesFor(date).length > 0).slice(0, 8)
+  const nearDates = dateFirst && calendar && professionalIsEligible ? upcomingAvailableDates(calendar, value.professionalId, duration, now, 180, shownDates) : []
+  const dates = dateFirst ? nearDates : day === null ? [] : getBookableDatesForDay(day, extraOpenings, 12, today).filter(date => timesFor(date).length > 0).slice(0, 8)
   const slots = value.date ? timesFor(value.date) : []
+  const closure = value.date && availability ? getShopClosureForDate(availability.closures, value.date) : undefined
+  const emptySlotsMessage = closure
+    ? `O estabelecimento está fechado nesta data (${closure.label}). Escolha outra data.`
+    : value.date && availability && !getScheduleForDate(availability.schedules, value.professionalId, value.date, extraOpenings)
+      ? 'Não há atendimento neste dia. Escolha outra data.'
+      : 'Nenhum horário com tempo suficiente nesta data. Escolha outra data.'
   const valid = !loading && !error && professionalIsEligible && !!value.date && slots.includes(value.time)
 
   useEffect(() => { callbacks.current.onValidityChange(valid) }, [valid])
@@ -103,13 +113,14 @@ export function BookingSchedulePicker({ shopId, professionals, serviceIds, durat
         {eligible.length === 0 && <p className={`text-sm ${muted}`}>Nenhum profissional atende essa combinação de serviços.</p>}
       </div></fieldset>
       {professionalIsEligible && <>
-        {activeDays.length === 0 ? <p className={`text-sm ${muted}`}>Este profissional ainda não tem horários de trabalho configurados.</p> : <fieldset><legend className="mb-2 text-sm font-medium">Dia da semana</legend><div className="flex flex-wrap gap-2">{activeDays.map(weekday => <button key={weekday} type="button" aria-label={DAY_NAMES[weekday]} aria-pressed={day === weekday} className={chip(day === weekday)} onClick={() => { setDay(weekday); onChange({ ...value, date: '', time: '' }) }}>{DAY_NAMES[weekday].slice(0, 3)}</button>)}</div></fieldset>}
-        {day !== null && <fieldset><legend className="mb-2 text-sm font-medium">Data</legend><div className="flex flex-wrap gap-2">{dates.map(date => <button key={date} type="button" data-date={date} aria-label={new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })} aria-pressed={value.date === date} className={chip(value.date === date)} onClick={() => onChange({ ...value, date, time: '' })}><span className="block text-[11px] uppercase opacity-70">{new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short' })}</span><span className="font-mono">{new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}</span></button>)}{dates.length === 0 && <p className={`text-sm ${muted}`}>Nenhuma data disponível para esse dia nas próximas semanas. Escolha outro dia.</p>}</div></fieldset>}
+        {activeDays.length === 0 ? <p className={`text-sm ${muted}`}>Este profissional ainda não tem horários de trabalho configurados.</p> : dateFirst ? <fieldset><legend className="mb-2 text-sm font-medium">Nova data</legend><div className="flex flex-wrap gap-2">{dates.map(date => <button key={date} type="button" data-date={date} aria-label={`${date === today ? 'hoje, ' : date === addDaysToIso(today, 1) ? 'amanhã, ' : ''}${new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}`} aria-pressed={value.date === date} className={chip(value.date === date)} onClick={() => onChange({ ...value, date, time: '' })}><span className="block text-[11px] uppercase opacity-70">{date === today ? 'hoje' : date === addDaysToIso(today, 1) ? 'amanhã' : new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short' })}</span><span className="font-mono">{new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}</span></button>)}{dates.length === 0 && <p className={`text-sm ${muted}`}>Nenhuma data com horário livre nos próximos meses.</p>}</div>
+          {dates.length === shownDates && <button type="button" onClick={() => setShownDates(count => count + 10)} className={`mt-3 min-h-11 w-full rounded-xl border px-4 text-sm font-medium ${tone === 'dark' ? 'border-white/10 text-white' : 'border-ink/10 text-ink'}`}>Ver mais datas</button>}</fieldset> : <fieldset><legend className="mb-2 text-sm font-medium">Dia da semana</legend><div className="flex flex-wrap gap-2">{activeDays.map(weekday => <button key={weekday} type="button" aria-label={DAY_NAMES[weekday]} aria-pressed={day === weekday} className={chip(day === weekday)} onClick={() => { setDay(weekday); onChange({ ...value, date: '', time: '' }) }}>{DAY_NAMES[weekday].slice(0, 3)}</button>)}</div></fieldset>}
+        {!dateFirst && day !== null && <fieldset><legend className="mb-2 text-sm font-medium">Data</legend><div className="flex flex-wrap gap-2">{dates.map(date => <button key={date} type="button" data-date={date} aria-label={new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })} aria-pressed={value.date === date} className={chip(value.date === date)} onClick={() => onChange({ ...value, date, time: '' })}><span className="block text-[11px] uppercase opacity-70">{new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short' })}</span><span className="font-mono">{new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}</span></button>)}{dates.length === 0 && <p className={`text-sm ${muted}`}>Nenhuma data disponível para esse dia nas próximas semanas. Escolha outro dia.</p>}</div></fieldset>}
         {value.date && <div><h3 className="mb-3 text-sm font-medium">Horários disponíveis</h3><TimeSlotGrid slots={slots} selected={value.time || null} onSelect={time => {
           const current = bookingNow(availability?.serverClock)
           setNow(current)
           onChange({ ...value, time: calendar && availableBookingTimes(calendar,value.professionalId,value.date,duration,current).includes(time) ? time : '' })
-        }} tone={tone} emptyMessage="Nenhum horário com tempo suficiente nesta data. Escolha outra data." /></div>}
+        }} tone={tone} emptyMessage={emptySlotsMessage} /></div>}
       </>}
     </>}
   </div>
