@@ -72,7 +72,6 @@ export function MarketingLanding() {
           />
           <div className="mkt-hero-shade" />
           <div className="mkt-hero-copy">
-            <p className="mkt-eyebrow">ONEFIND / BANHO E TOSA</p>
             <HeroTitle />
             <p className="mkt-hero-description">
               Agenda, clientes e financeiro.
@@ -137,14 +136,11 @@ export function MarketingLanding() {
             )}
           </div>
           <a className="mkt-scroll-hint" href="#negocio">
-            Conheça o onefind <span>↓</span>
+            Conheça o onefind <AppIcon name="arrow-down" size={18} />
           </a>
         </section>
         <section className="mkt-intro" id="negocio">
           <div className="mkt-container mkt-centered">
-            <p className="mkt-eyebrow">
-              DO PRIMEIRO HORÁRIO AO ÚLTIMO RECEBIMENTO
-            </p>
             <h2>
               Uma rotina inteira.
               <br />
@@ -191,7 +187,6 @@ export function MarketingLanding() {
         </section>
         <section className="mkt-showcase mkt-container" id="recursos">
           <div className="mkt-centered mkt-section-heading">
-            <p className="mkt-eyebrow">VEJA NA PRÁTICA</p>
             <h2>
               Feito para o seu
               <br />
@@ -241,9 +236,6 @@ export function MarketingLanding() {
           >
             <FeatureDemo id={feature.id} />
             <div className="mkt-feature-copy" key={feature.id}>
-              <p className="mkt-eyebrow">
-                0{active + 1} / {feature.label}
-              </p>
               <h3>{feature.title}</h3>
               <p>{feature.description}</p>
               <Link className="mkt-text-link" to={`/recursos/${feature.id}`}>
@@ -255,7 +247,6 @@ export function MarketingLanding() {
         </section>
         <section className="mkt-how mkt-container" id="como-funciona">
           <div className="mkt-section-heading">
-            <p className="mkt-eyebrow">UM COMEÇO SIMPLES</p>
             <h2>
               Do seu jeito.
               <br />
@@ -298,7 +289,6 @@ export function MarketingLanding() {
         <section className="mkt-price-section" id="planos">
           <div className="mkt-container mkt-price-layout">
             <div className="mkt-section-heading">
-              <p className="mkt-eyebrow">UM PLANO. SUA ROTINA COMPLETA.</p>
               <h2>
                 Primeiro, conheça.
                 <br />
@@ -352,18 +342,14 @@ export function MarketingLanding() {
         </section>
         <section className="mkt-faq mkt-container" id="duvidas">
           <div className="mkt-section-heading">
-            <p className="mkt-eyebrow">ANTES DE COMEÇAR</p>
             <h2>Ficou alguma dúvida?</h2>
           </div>
           <div>
-            {faqs.map(([q, a], i) => (
+            {faqs.map(([q, a]) => (
               <details key={q}>
                 <summary>
-                  <span className="mkt-faq-number">0{i + 1}</span>
                   {q}
-                  <span className="mkt-plus" aria-hidden="true">
-                    +
-                  </span>
+                  <AppIcon className="mkt-plus" name="plus" size={20} aria-hidden="true" />
                 </summary>
                 <p>{a}</p>
               </details>
@@ -375,7 +361,6 @@ export function MarketingLanding() {
           </Link>
         </section>
         <section className="mkt-final mkt-container">
-          <p className="mkt-eyebrow">PRONTO PARA O PRÓXIMO ATENDIMENTO</p>
           <h2>
             Seu cuidado faz a diferença.
             <br />

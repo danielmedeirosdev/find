@@ -36,7 +36,6 @@ export function FeaturePage() {
           </Link>
           <div className="mkt-detail-grid">
             <div>
-              <p className="mkt-eyebrow">ONEFIND / {feature.label}</p>
               <h1>{feature.title}</h1>
               <p>{feature.description}</p>
               <StartLink placement={`feature_${feature.id}`} />
@@ -65,7 +64,6 @@ export function FeaturePage() {
           </div>
         </section>
         <section className="mkt-related mkt-container">
-          <p className="mkt-eyebrow">A ROTINA CONTINUA</p>
           <h2>Conheça também.</h2>
           <div>
             {features

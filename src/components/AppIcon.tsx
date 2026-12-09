@@ -2,6 +2,7 @@ import type { ReactNode, SVGProps } from 'react'
 
 export type AppIconName =
   | 'agenda'
+  | 'arrow-down'
   | 'arrow-left'
   | 'arrow-right'
   | 'bell'
@@ -18,6 +19,7 @@ export type AppIconName =
   | 'megaphone'
   | 'package'
   | 'paw'
+  | 'plus'
   | 'receipt'
   | 'refresh'
   | 'search'
@@ -40,6 +42,7 @@ interface Props extends SVGProps<SVGSVGElement> {
 
 const paths: Record<AppIconName, ReactNode> = {
   agenda: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" /></>,
+  'arrow-down': <><path d="m18 9-6 6-6-6" /><path d="M12 4v11" /></>,
   'arrow-left': <><path d="m15 18-6-6 6-6" /><path d="M9 12h11" /></>,
   'arrow-right': <><path d="m9 18 6-6-6-6" /><path d="M4 12h11" /></>,
   bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></>,
@@ -56,6 +59,7 @@ const paths: Record<AppIconName, ReactNode> = {
   megaphone: <><path d="m3 11 15-6v14L3 13z" /><path d="M11 16v3a2 2 0 0 1-4 0v-4" /><path d="M21 9v6" /></>,
   package: <><path d="m12 3 9 5-9 5-9-5z" /><path d="m3 8 9 5 9-5v10l-9 5-9-5zM12 13v10" /></>,
   paw: <><circle cx="7" cy="8" r="2" /><circle cx="12" cy="5" r="2" /><circle cx="17" cy="8" r="2" /><path d="M7.5 17.5c0-3 2-5.5 4.5-5.5s4.5 2.5 4.5 5.5c0 2-1.3 3.5-3 3.5-.7 0-1-.5-1.5-.5s-.8.5-1.5.5c-1.7 0-3-1.5-3-3.5Z" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
   receipt: <><path d="M5 3v18l3-2 4 2 4-2 3 2V3l-3 2-4-2-4 2z" /><path d="M9 9h6M9 13h6M9 17h3" /></>,
   refresh: <><path d="M20 7h-5V2" /><path d="M20 7a9 9 0 1 0 1 8" /></>,
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,

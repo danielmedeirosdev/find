@@ -2003,3 +2003,54 @@
 .mkt-nav .account-name {
   display: none;
 }
+
+/* Polish pass: legibility, rhythm and browser surfaces */
+html:has(.mkt-site) {
+  scrollbar-color: #3a3b3f #111214;
+  background: #111214;
+}
+.mkt-site {
+  caret-color: var(--mkt-gold);
+}
+.mkt-site .mkt-price strong,
+.mkt-site .mkt-steps span {
+  font-variant-numeric: tabular-nums;
+}
+.mkt-hero-actions .mkt-button {
+  white-space: nowrap;
+}
+.mkt-scroll-hint svg {
+  color: var(--mkt-gold);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.mkt-scroll-hint:hover svg {
+  transform: translateY(3px);
+}
+.mkt-section-heading h2:first-child,
+.mkt-centered h2:first-child,
+.mkt-final h2:first-child,
+.mkt-related h2:first-child,
+.mkt-detail-grid h1:first-child {
+  margin-top: 0;
+}
+.mkt-section-heading h2 + p {
+  color: var(--mkt-muted);
+  margin-top: 22px;
+  line-height: 1.7;
+}
+.mkt-hero h1:first-child {
+  margin-top: 0;
+}
+.mkt-plus {
+  flex: none;
+}
+@media (min-width: 701px) {
+  .mkt-hero-shade {
+    background:
+      linear-gradient(90deg, #111214d9 0%, #111214a6 34%, #11121400 62%),
+      linear-gradient(180deg, #11121438, transparent 40%, #11121420 65%, #111214 100%);
+  }
+}
+.mkt-hero-description {
+  text-shadow: 0 1px 12px #111214e6, 0 0 2px #111214;
+}
