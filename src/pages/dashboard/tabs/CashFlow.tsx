@@ -7,7 +7,9 @@ import {
   managementRange,
   type RangePreset,
   type FinanceSummary,
+  type Purchase,
   inputClass,
+  pendingTotal,
 } from "../../../lib/management";
 import { formatPrice, paymentMethodLabel } from "../../../lib/format";
 import type { PaymentMethod } from "../../../lib/types";
@@ -19,7 +21,7 @@ import {
   actionClass,
 } from "../../../components/management/Primitives";
 import { FinanceCharts } from "../../../components/management/FinanceCharts";
-import { Purchases } from "../../../components/management/Purchases";
+import { PendingPayments } from "../../../components/management/PendingPayments";
 import { Receipts } from "../../../components/management/Receipts";
 export function CashFlowTab({ shopId }: { shopId: string }) {
   const [, navigate] = useSearchParams();
@@ -27,6 +29,7 @@ export function CashFlowTab({ shopId }: { shopId: string }) {
     [from, setFrom] = useState(paymentToday),
     [to, setTo] = useState(paymentToday),
     [data, setData] = useState<FinanceSummary | null>(null),
+    [pending, setPending] = useState<Purchase[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [version, setVersion] = useState(0);
@@ -55,20 +58,35 @@ export function CashFlowTab({ shopId }: { shopId: string }) {
     }
     setLoading(true);
     setError("");
-    void supabase
-      .rpc("management_finance", {
+    // Pendências pela data do atendimento (ou da venda do pacote) dentro do período.
+    void Promise.all([
+      supabase.rpc("management_finance", {
         p_shop_id: shopId,
         p_start: start,
         p_end: end,
-      })
-      .then((r) => {
-        if (!current) return;
-        if (r.error) {
-          setData(null);
-          setError("Não foi possível carregar o financeiro completo.");
-        } else setData(r.data);
-        setLoading(false);
-      });
+      }),
+      supabase
+        .from("management_purchases")
+        .select("*")
+        .eq("shop_id", shopId)
+        .gt("balance", 0)
+        .gte("origin_date", start)
+        .lte("origin_date", end)
+        .order("origin_date", { ascending: true })
+        .order("id")
+        .range(0, 999),
+    ]).then(([r, p]) => {
+      if (!current) return;
+      if (r.error || p.error) {
+        setData(null);
+        setPending([]);
+        setError("Não foi possível carregar o financeiro completo.");
+      } else {
+        setData(r.data);
+        setPending((p.data as Purchase[]) || []);
+      }
+      setLoading(false);
+    });
     return () => {
       current = false;
     };
@@ -243,9 +261,9 @@ export function CashFlowTab({ shopId }: { shopId: string }) {
               />
               <Metric
                 label="A receber"
-                value={formatPrice(Number(data.receivable))}
+                value={formatPrice(pendingTotal(pending))}
                 tone="attention"
-                hint="Total pendente"
+                hint="Pendências do período"
               />
               <Metric
                 label="Despesas pagas"
@@ -258,18 +276,19 @@ export function CashFlowTab({ shopId }: { shopId: string }) {
                 )}
               />
             </div>
+            <PendingPayments
+              rows={pending}
+              total={pendingTotal(pending)}
+              totalAll={Number(data.receivable)}
+              onChanged={load}
+              onTutor={tutor}
+            />
             <FinanceCharts data={data} />
             <Receipts
               shopId={shopId}
               from={start}
               to={end}
               version={version}
-              onChanged={load}
-              onTutor={tutor}
-            />
-            <Purchases
-              key={version}
-              shopId={shopId}
               onChanged={load}
               onTutor={tutor}
             />

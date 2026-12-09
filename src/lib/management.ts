@@ -129,3 +129,12 @@ export function managementDate(value: string) {
     ? day.split("-").reverse().join("/")
     : value;
 }
+/** Soma, em centavos, o que ainda falta receber. Pendência nunca entra como recebido. */
+export function pendingTotal(rows: Pick<Purchase, "balance">[]) {
+  return (
+    rows.reduce(
+      (sum, row) => sum + Math.max(0, Math.round(Number(row.balance) * 100)),
+      0,
+    ) / 100
+  );
+}
