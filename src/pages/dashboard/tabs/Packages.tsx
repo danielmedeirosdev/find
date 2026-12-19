@@ -3,6 +3,7 @@ import {SetupDependencies} from '../../../components/SetupDependencies'
 import { paymentToday } from '../../../lib/finance'
 import { findCustomerPackages, type PackagePaymentFilter, type PackageSort } from '../../../lib/packageSearch'
 import { Modal } from '../../../components/Modal'
+import { DeleteMistakenPackage } from '../../../components/DeleteMistakenPackage'
 import { customerLabel } from '../../../lib/format'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
@@ -38,6 +39,7 @@ export function PackagesTab({ shopId, operationalOnly = false }: Props) {
   const [sort, setSort] = useState<PackageSort>('pet')
   const [assigning,setAssigning] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<CustomerPackage | null>(null)
 
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null)
   const [savingTemplate, setSavingTemplate] = useState(false)
@@ -268,6 +270,7 @@ export function PackagesTab({ shopId, operationalOnly = false }: Props) {
           </div>
         </div>
       </Modal>}
+      {deleting && <DeleteMistakenPackage pkg={deleting} all={assigned} onClose={() => setDeleting(null)} onDeleted={message => { setDeleting(null); setToast(message); void load() }} />}
       <Toast message={toast} onClose={() => setToast(null)} />
       <div className="of-work-heading">
         <h2 className="font-display text-2xl text-white mb-2">Pacotes</h2>
@@ -436,6 +439,7 @@ export function PackagesTab({ shopId, operationalOnly = false }: Props) {
                     {balance&&<p className="w-full text-sm text-brass">{Number(balance.balance)>0?`Pendente ${formatPrice(Number(balance.balance))}`:'Quitado'} · Recebido {formatPrice(Number(balance.received))}</p>}
                     {balance&&<button className="min-h-11 rounded-lg bg-brass px-3 text-sm text-charcoal" onClick={()=>{setPaidOn(paymentToday());setReceiving(pkg.id);setReceiveTotal(Number(balance.total).toFixed(2).replace('.',','));setReceiveAmount(Number(balance.balance).toFixed(2).replace('.',','));setReceiveMethod('pix');setReceiveId(crypto.randomUUID())}}>{Number(balance.balance)>0?'Receber pacote':'Ajustar valor e receber'}</button>}
                     <button onClick={() => editAssigned(pkg)} className="rounded-lg border border-brass px-3 py-1.5 text-sm text-brass">Editar</button>
+                    {!operationalOnly && balance && Number(balance.received) === 0 && <button type="button" data-testid="delete-package" onClick={() => setDeleting(pkg)} className="rounded-lg border border-red-400/40 px-3 py-1.5 text-sm text-red-300">Excluir</button>}
                     <button
                       onClick={() => setSelectedPkgId(pkg.id)}
                       className="rounded-lg border border-charcoal-light px-3 py-1.5 text-sm text-charcoal-muted hover:text-white"
